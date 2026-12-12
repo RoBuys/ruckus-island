@@ -3,6 +3,8 @@ import { planksTexture, plasterTexture, signTexture, tilesTexture } from '../../
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { CLERK, CLERK_CHAR, SLEEPER_CHAR } from '../characters';
+import { chinOption } from '../quests';
+import { crumb, crumbSpot } from '../sets';
 import { room } from './tavern';
 
 /** The Bureau of the Living and Similar. Act I ends here. */
@@ -115,6 +117,9 @@ export const bureau: Scene = {
     door.position.set(6.45, 0, 1.6);
     rt.add(door);
     rt.tag('door', door);
+
+    crumb(rt, 'crumbB1', [-3.4, 0, 2.9]);
+    crumb(rt, 'crumbB2', [3.6, 0, -0.7]);
   },
 
   hotspots: [
@@ -171,13 +176,13 @@ export const bureau: Scene = {
             },
             {
               text: "Look! I'm pinching myself! Ow!",
-              when: (g) => !!g.flags.complained,
+              when: (g) => !!g.flags.complained && !g.flags.actOneDone,
               once: true,
               run: (g) => g.sayAs(CLERK, 'Self-pinching is not admissible. Anyone can pinch a corpse.'),
             },
             {
               text: '♪ Yo ho ho, I am alive! ♪',
-              when: (g) => !!g.flags.complained,
+              when: (g) => !!g.flags.complained && !g.flags.actOneDone,
               once: true,
               run: (g) => g.sayAs(CLERK, 'Singing proves nothing. Parrots sing. Kettles sing.'),
             },
@@ -197,9 +202,31 @@ export const bureau: Scene = {
             },
             {
               text: 'About that fine thing again...',
-              when: (g) => !!g.flags.knowsFineRule && !g.has('fine'),
+              when: (g) => !!g.flags.knowsFineRule && !g.has('fine') && !g.flags.actOneDone,
               run: (g) => g.sayAs(CLERK, 'A fine, issued by a constable, in your name. Article 27-B. Next.'),
             },
+            {
+              text: 'Any advice for a man who is dead and alive?',
+              when: (g) => !!g.flags.actOneDone && !g.flags.cb1,
+              run: async (g) => {
+                await g.sayAs(CLERK, 'Politeness, Mr Shortrope. Smarm wins every argument with a smile and a knife in the sentence.');
+                await g.sayAs(CLERK, 'Watch. "What a joy to have you back among us!"');
+                await g.say("Oh, that's nice of y... wait. That stung.");
+                await g.sayAs(CLERK, 'The correct reply is: "And what a joy that you couldn\'t stop it."');
+                await g.say("Oooh. Noted. I'll keep that one for Smarm.");
+                g.flags.cb1 = true;
+              },
+            },
+            {
+              text: "I need to feel small. Very small. Smaller than small print.",
+              when: (g) => !!g.flags.needDecaf && !g.has('decaf') && !g.flags.shrunk,
+              run: async (g) => {
+                await g.sayAs(CLERK, 'Then you need my decaf. Fifty years of Window 2 brewed into one cup.');
+                await g.sayAs(CLERK, 'One sip and you feel like a form nobody will ever read. Here. Next.');
+                g.addItem('decaf');
+              },
+            },
+            chinOption('clerk', CLERK, 'The chin is non-compliant. It exceeds the regulation chin by forty percent. Reduce it.'),
             {
               text: 'Goodbye.',
               run: async (g) => {
@@ -218,6 +245,8 @@ export const bureau: Scene = {
       walkTo: { x: 5.7, z: 1.6 },
       exitTo: { scene: 'square', at: { x: -8.2, z: -0.6 }, faceTo: { x: -8.2, z: 4 } },
     },
+    crumbSpot('crumbB1', [-3.4, 0, 2.9]),
+    crumbSpot('crumbB2', [3.6, 0, -0.7]),
   ],
 };
 
@@ -238,7 +267,8 @@ async function finale(g: Game) {
   await g.say('...Both?');
   await g.sayAs(CLERK, 'Next.');
   g.flags.actOneDone = true;
-  await g.narrate('Later, Aunt Ursula the archivist explains: only the Great Stamp can cancel its own documents. Smarm only has the handle.');
-  await g.narrate('The ink, the die, the ink pad, the oath and the instructions are scattered across five islands.');
-  await g.narrate('End of the prototype: Prologue and Act I.\n\nThanks for playing! Act II, the five islands, is coming.');
+  g.addItem('certificate');
+  await g.sayAs(CLERK, 'Your death certificate, for your records. Do not lose it. It is the most valid thing about you.');
+  await g.say('Dead and alive. I need a second opinion. And Aunt Ursula, at the town hall: she files everything.');
+  await g.narrate('Interlude: a crew\n\nThe town hall is open again. Aunt Ursula, the archivist, knows everything that was ever written down.');
 }

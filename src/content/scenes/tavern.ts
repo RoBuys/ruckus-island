@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { planksTexture, signTexture } from '../../engine/assets';
 import type { SceneRuntime } from '../../engine/runtime';
 import type { Scene } from '../../engine/types';
-import { MEG, MEG_CHAR } from '../characters';
+import type { Game } from '../../engine/game';
+import { DOC, DOC_CHAR, MEG, MEG_CHAR, PARROT, QUILL_CHAR } from '../characters';
+import { chinOption } from '../quests';
+import { crumb, crumbSpot } from '../sets';
+import { crewCheck } from './quay';
 import { lantern, makeChair, makeTable } from '../props';
 
 /** Floor, back wall and side walls of an interior, with ceiling beams. */
@@ -161,9 +165,20 @@ export const tavern: Scene = {
     door.position.set(-6.95, 0, 1.4);
     rt.add(door);
     rt.tag('door', door);
+
+    // Doc Wobble at his table, and Quill the mime by the kitchen
+    rt.actor('doc', DOC_CHAR, { x: 3.4, z: 0.9 }, { x: 2.4, z: 1.4 });
+    rt.actor('quill', QUILL_CHAR, { x: -2.9, z: -2.9 }, { x: 0, z: 6 });
+
+    crumb(rt, 'crumbT1', [-3.6, 0, 3.0]);
+    crumb(rt, 'crumbT2', [5.4, 0, 2.6]);
   },
 
   update(g, rt) {
+    const doc = rt.actors.get('doc');
+    if (doc) doc.root.visible = !!g.flags.actOneDone;
+    const quill = rt.actors.get('quill');
+    if (quill) quill.root.visible = !!g.flags.actOneDone && !g.flags.crewQuill;
     const chair = rt.get('chair');
     if (!chair) return;
     chair.getObjectByName('intact')!.visible = !g.flags.chairBroken;
@@ -210,6 +225,14 @@ export const tavern: Scene = {
       name: 'Touchy Meg',
       walkTo: { x: 3.3, z: -1.2 },
       faceTo: { x: 4.6, z: -3.3 },
+      giveWith: {
+        bucketFish: async (g) => {
+          g.removeItem('bucketFish');
+          await g.sayAs(MEG, 'Fresh herrings! The Herring needs herrings. Ironic, I know. Here: one pickled, and your bucket back.');
+          g.addItem('herring');
+          g.addItem('bucket');
+        },
+      },
       verbs: {
         look: (g) => g.say('Touchy Meg, owner of the Touchy Herring. Rumour says she once punched a storm. The storm apologised.'),
         talk: (g) =>
@@ -253,11 +276,22 @@ export const tavern: Scene = {
             {
               text: 'Have you seen my wife?',
               once: true,
+              when: (g) => !g.flags.actOneDone,
               run: async (g) => {
                 await g.sayAs(MEG, 'The Governor? She stormed past an hour ago. Said something about Smarm and a cannon.');
                 await g.sayAs(MEG, "I'd hate to be Smarm. Well. I'd hate it more than usual.");
               },
             },
+            {
+              text: 'Could I borrow some scissors?',
+              when: (g) => !!g.flags.actOneDone && !g.has('scissors') && !g.flags.gotScissors,
+              run: async (g) => {
+                await g.sayAs(MEG, 'My kitchen scissors? For herbs and arguments. Bring them back sharp.');
+                g.flags.gotScissors = true;
+                g.addItem('scissors');
+              },
+            },
+            chinOption('meg', MEG, "Your statue? The chin's so big I hang my coat on it when I walk past. Shave it."),
             {
               text: 'Goodbye.',
               run: async (g) => {
@@ -274,5 +308,128 @@ export const tavern: Scene = {
       walkTo: { x: -6.0, z: 1.4 },
       exitTo: { scene: 'square', at: { x: 8.6, z: -0.6 }, faceTo: { x: 8.6, z: 4 } },
     },
+    {
+      id: 'doc',
+      name: 'Doc Wobble',
+      walkTo: { x: 3.6, z: 2.2 },
+      visible: (g) => !!g.flags.actOneDone,
+      verbs: {
+        look: (g) => g.say("Doc Wobble, ship's surgeon. Retired. Mostly from medicine. He diagnoses by smell."),
+        talk: (g) =>
+          g.dialogue('doc', [
+            {
+              text: 'Doc, can you certify that a wall has no feelings?',
+              when: (g) => !!g.flags.knowsAldo && !g.flags.gotWallNote,
+              run: async (g) => {
+                await g.sayAs(DOC, 'A wall? I never sign without examining the patient. Bring me the wall.');
+                await g.say('The whole wall?');
+                await g.sayAs(DOC, 'A sample will do. A biopsy, if you like.');
+              },
+            },
+            {
+              text: "I'm allergic to parrots. Is there a cure?",
+              when: (g) => !g.flags.parrotJoined,
+              run: async (g) => {
+                await g.sayAs(DOC, 'Exposure therapy! Bring me something from a parrot. A feather. We start small.');
+                g.flags.knowsTherapy = true;
+              },
+            },
+            chinOption('doc', DOC, 'Medically, that chin is a second head. I recommend a smaller one. Or a hat.'),
+            {
+              text: 'Goodbye, Doc.',
+              run: async (g) => {
+                await g.sayAs(DOC, 'Breathe in. Breathe out. Leave. That will be two doubloons.');
+                return 'exit';
+              },
+            },
+          ]),
+      },
+      giveWith: {
+        brick: async (g) => {
+          g.removeItem('brick');
+          await g.sayAs(DOC, 'Let us see. *knock knock*. No pulse. *sniff*. No tears. *tickles brick*. No laughter.');
+          await g.sayAs(DOC, 'Heartless. A textbook case. I hereby certify that this wall has no feelings.');
+          g.flags.gotWallNote = true;
+          g.addItem('wallNote');
+        },
+        feather: async (g) => {
+          g.removeItem('feather');
+          await g.sayAs(DOC, 'Exposure therapy, session one. Hold the feather. Breathe. Think of parrots.');
+          await g.say('Ah... ah... AAAH-CHOO!');
+          await g.narrate('Barnaby sneezes so hard that a parrot, nesting in the rafters, falls into his hat.');
+          await g.sayAs(PARROT, 'SQUAWK! Bless you! Bless you! Captain!');
+          await g.sayAs(DOC, 'Therapy failed. But the parrot seems cured of loneliness. It has adopted you.');
+          await g.say("Wonderful. A crew member I'm allergic to. Welcome aboard, I suppose. ...ACHOO.");
+          g.flags.parrotJoined = true;
+        },
+      },
+    },
+    {
+      id: 'quill',
+      name: 'Quill the mime',
+      walkTo: { x: -2.6, z: -1.4 },
+      visible: (g) => !!g.flags.actOneDone && !g.flags.crewQuill,
+      verbs: {
+        look: (g) => g.say('Quill, the best cook in the archipelago. He became a mime after an argument about mayonnaise. He lost.'),
+        talk: (g) => mimeDuel(g),
+      },
+      giveWith: {
+        spyglass: (g) => mimeAnswer(g, 'spyglass'),
+        keyring: (g) => mimeAnswer(g, 'keyring'),
+        herring: (g) => mimeAnswer(g, 'herring'),
+      },
+    },
+    crumbSpot('crumbT1', [-3.6, 0, 3.0]),
+    crumbSpot('crumbT2', [5.4, 0, 2.6]),
   ],
 };
+
+// ───────── Quill's mime argument: answer each mime with an object, never a word ─────────
+
+const MIMES = [
+  {
+    item: 'spyglass',
+    mime: 'Quill shades his eyes and peers at you as if you were very far away and very small.',
+    win: 'I hold up the spyglass and peer back at him. Up close, he is even smaller.',
+  },
+  {
+    item: 'keyring',
+    mime: 'Quill mimes locking a grand front door, then pockets the key with a smug little pat. "My house," say his eyebrows.',
+    win: "I dangle Smarm's timeshare keyring. One week a year, in a house that isn't anyone's. Quill's door creaks open in shame.",
+  },
+  {
+    item: 'herring',
+    mime: 'Quill flops on the floor, gasping: a fish out of water. That would be me, apparently.',
+    win: "I present a pickled herring. Out of water and proud of it. Quill can't top a fish that has made peace with itself.",
+  },
+];
+
+async function mimeDuel(g: Game) {
+  const round = g.count('mime:');
+  if (round === 0) {
+    await g.say('Quill! The Second Wind needs a cook. Will you join my crew?');
+    await g.narrate('Quill raises a finger: one condition. He mimes an argument. Words are forbidden. You may only answer with objects.');
+  }
+  await g.narrate(MIMES[round].mime);
+  await g.say('Hmm. I must answer him with something from my pockets.');
+}
+
+async function mimeAnswer(g: Game, item: string) {
+  const round = g.count('mime:');
+  if (round >= MIMES.length) return;
+  if (MIMES[round].item !== item) {
+    await g.narrate('Quill looks at the offering, then mimes a long, silent yawn. That was not an answer.');
+    return;
+  }
+  await g.say(MIMES[round].win);
+  g.flags[`mime:${round}`] = true;
+  if (round + 1 < MIMES.length) {
+    await g.narrate(MIMES[round + 1].mime);
+    return;
+  }
+  await g.narrate('Quill bows deeply, pulls an invisible apron from an invisible hook, and ties it on.');
+  await g.say("Welcome aboard, Quill. I'll call you when we need someone to say nothing very loudly.");
+  g.flags.crewQuill = true;
+  g.addItem('quill');
+  await crewCheck(g);
+}

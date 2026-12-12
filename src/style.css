@@ -498,3 +498,75 @@ button {
 .menu-status.error {
   color: #ff9a8a;
 }
+
+/* ───────── Switch character, inventory pages, document reader ───────── */
+
+.verbs.with-switch .verb.menu-verb {
+  grid-column: span 1;
+}
+
+.verb.switch-verb {
+  color: #ff9ecf;
+}
+
+.slot.more {
+  color: var(--gold);
+  font-size: 1.6cqw;
+}
+
+.reader {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000b;
+  cursor: default;
+}
+
+.reader-box {
+  width: 52cqw;
+  height: 86%;
+  display: flex;
+  flex-direction: column;
+  padding: 2cqw 3cqw 1.4cqw;
+  background: linear-gradient(#f6edd2, #e6d6ae);
+  color: #2a1a10;
+  border-radius: 0.4cqw;
+  box-shadow: 0 1cqw 4cqw #000c, inset 0 0 3cqw #a0804066;
+}
+
+.reader-title {
+  font-size: 1.9cqw;
+  font-style: italic;
+  text-align: center;
+  border-bottom: 0.12cqw solid #8a6a3a;
+  padding-bottom: 0.6cqw;
+  margin-bottom: 1cqw;
+}
+
+.reader-page {
+  flex: 1;
+  overflow-y: auto;
+  font-size: 1.45cqw;
+  line-height: 1.45;
+}
+
+.reader-page p {
+  margin: 0 0 0.9cqw;
+}
+
+.reader-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  margin-top: 0.8cqw;
+}
+
+.reader-count {
+  flex: 1;
+  text-align: center;
+  font-size: 1.2cqw;
+  color: #6a5030;
+}

@@ -5,9 +5,11 @@ import type { SceneRuntime } from '../../engine/runtime';
 import type { Scene } from '../../engine/types';
 import { CONSTABLE, CONSTABLE_CHAR, PARKED_GOAT } from '../characters';
 import { animateGoat, lampPost, makeGoat } from '../props';
+import { chinOption, dishCount, dishHandlers, DISH_TOTAL, feedConstable } from '../quests';
+import { crumb, crumbSpot } from '../sets';
 
 /** Places a model with its base on the ground and its front face at z = front. Returns its bounds. */
-function placeBuilding(rt: SceneRuntime, name: string, x: number, front: number, scale = 1) {
+export function placeBuilding(rt: SceneRuntime, name: string, x: number, front: number, scale = 1) {
   const obj = rt.model(name, [0, 0, 0], { scale });
   const box = new THREE.Box3().setFromObject(obj);
   obj.position.set(x - (box.min.x + box.max.x) / 2, -box.min.y, front - box.max.z);
@@ -140,6 +142,19 @@ export const square: Scene = {
     const bench = new THREE.MeshStandardMaterial({ map: planksTexture('#7a4a26', [1, 1], 2) });
     rt.box([1.8, 0.08, 0.5], [-3.2, 0.45, -2.6], bench);
     for (const x of [-3.9, -2.5]) rt.box([0.08, 0.45, 0.45], [x, 0.22, -2.6], rt.mat(0x3a2414));
+
+    // A low garden wall with a loose brick (the interlude)
+    const wall = new THREE.Group();
+    const stone = rt.mat(0xb8a890, { roughness: 1 });
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) rt.box([0.48, 0.22, 0.3], [i * 0.5 + (j % 2) * 0.25, 0.12 + j * 0.24, 0], stone, { parent: wall });
+    wall.position.set(4.6, 0, -2.4);
+    rt.add(wall);
+    rt.tag('wall', wall);
+    const brick = rt.box([0.46, 0.2, 0.3], [5.85, 0.84, -2.4], rt.mat(0xa85a3a, { roughness: 1 }));
+    rt.tag('looseBrick', brick);
+
+    crumb(rt, 'crumbS1', [-5.2, 0, 3.6]);
+    crumb(rt, 'crumbS2', [6.6, 0, 4.1]);
   },
 
   hotspots: [
@@ -159,8 +174,10 @@ export const square: Scene = {
       walkTo: { x: 0.5, z: 0 },
       verbs: {
         look: (g) =>
-          g.say("The town hall. 'Closed for the funeral of the Governor's husband'. My funeral. They didn't even wait for me."),
-        open: (g) => g.say('Locked. Probably still grieving.'),
+          g.flags.actOneDone
+            ? g.say('The town hall, open again. Aunt Ursula keeps the archive in there. She files things by mood.')
+            : g.say("The town hall. 'Closed for the funeral of the Governor's husband'. My funeral. They didn't even wait for me."),
+        open: (g) => enterHall(g),
       },
     },
     {
@@ -169,7 +186,35 @@ export const square: Scene = {
       walkTo: { x: 0.4, z: -0.6 },
       verbs: {
         look: (g) => g.say('A big official door with a big official lock.'),
-        open: (g) => g.say('Locked. Probably still grieving.'),
+        open: (g) => enterHall(g),
+        walk: (g) => enterHall(g),
+      },
+    },
+    {
+      id: 'wall',
+      name: 'garden wall',
+      walkTo: { x: 5.4, z: -1.0 },
+      verbs: {
+        look: (g) => g.say('A garden wall. It looks unbothered. Possibly heartless.'),
+        talk: (g) => g.say('Hello, wall? ...No reply. Cold.'),
+      },
+    },
+    {
+      id: 'looseBrick',
+      name: 'loose brick',
+      walkTo: { x: 5.8, z: -1.0 },
+      visible: (g) => !g.flags.tookBrick,
+      verbs: {
+        look: (g) => g.say('A loose brick on top of the wall.'),
+        pickup: async (g) => {
+          if (!g.flags.knowsAldo) {
+            await g.say("Why would I steal a brick? I'm dead, not a builder.");
+            return;
+          }
+          g.flags.tookBrick = true;
+          g.addItem('brick');
+          await g.say('A sample of wall, for medical analysis. Doc Wobble will need to examine the patient.');
+        },
       },
     },
     {
@@ -225,7 +270,7 @@ export const square: Scene = {
             },
             {
               text: 'Arrest me! Fine me! Anything!',
-              when: (g) => !!g.flags.knowsFineRule && !g.has('fine'),
+              when: (g) => !!g.flags.knowsFineRule && !g.has('fine') && !g.flags.actOneDone,
               run: async (g) => {
                 if (g.flags.digesting) {
                   await g.sayAs(CONSTABLE, "Gladly, sir! What for? You'll have to actually break a rule, you know.");
@@ -244,6 +289,19 @@ export const square: Scene = {
                 await g.sayAs(CONSTABLE, "It's all in my notebook. Which you can't read. It's far too far away.");
               },
             },
+            {
+              text: 'How is the digestion, constable?',
+              when: (g) => !!g.flags.actOneDone,
+              run: async (g) => {
+                const n = dishCount(g);
+                if (n >= DISH_TOTAL) await g.sayAs(CONSTABLE, 'Perfect, sir. Seven dishes, seven fines. I have never been so just.');
+                else {
+                  await g.sayAs(CONSTABLE, `Excellent, sir. I've had ${n} of the seven great dishes of the archipelago.`);
+                  await g.sayAs(CONSTABLE, 'Soup, herring, crêpe, a vintage sandwich, a rice cake, a canapé and a petit four. Each one, a fine. For you, sir. As a souvenir.');
+                }
+              },
+            },
+            chinOption('constable', CONSTABLE, 'The chin, sir? It obstructs the public highway. I would fine it, if it ate anything.'),
             {
               text: 'Carry on.',
               run: async (g) => {
@@ -268,7 +326,12 @@ export const square: Scene = {
             await g.say("Feed the constable? Out of kindness? I'm a pirate, not a soup kitchen.");
             return;
           }
+          if (g.flags.actOneDone) {
+            await feedConstable(g, 'soup');
+            return;
+          }
           g.removeItem('soup');
+          g.flags['dish:soup'] = true;
           await g.say('A little something from the Touchy Herring, constable. On the house.');
           await g.sayAs(CONSTABLE, 'Chili? On duty? Well... just a spoonful.');
           await g.sayAs(CONSTABLE, '...');
@@ -278,6 +341,7 @@ export const square: Scene = {
           if (g.flags.goatParked) await writeFine(g);
         },
         brochure: (g) => g.sayAs(CONSTABLE, 'I already have a timeshare, sir. Tuesdays, every other leap year.'),
+        ...dishHandlers(),
       },
     },
     {
@@ -301,8 +365,18 @@ export const square: Scene = {
       walkTo: { x: -11, z: 2.2 },
       exitTo: { scene: 'quay', at: { x: 10.2, z: 2.4 }, faceTo: { x: 0, z: 2.4 } },
     },
+    crumbSpot('crumbS1', [-5.2, 0, 3.6]),
+    crumbSpot('crumbS2', [6.6, 0, 4.1]),
   ],
 };
+
+async function enterHall(g: Game) {
+  if (!g.flags.actOneDone) {
+    await g.say('Locked. Probably still grieving.');
+    return;
+  }
+  await g.goto('townhall', { x: 0, z: 3 }, { x: 0, z: -2 });
+}
 
 async function parkGoat(g: Game) {
   if (!g.flags.knowsFineRule) {

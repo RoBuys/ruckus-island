@@ -119,6 +119,15 @@ export class Actor {
     });
   }
 
+  /** Undoes pose(): the character stands up and idles again. */
+  release() {
+    if (!this.frozen) return;
+    this.frozen = false;
+    this.mixer.stopAllAction();
+    this.current = null;
+    this.play('Idle', 0);
+  }
+
   /** Freezes the character in one frame of an animation (sitting, statues...). */
   pose(name: string, time: number) {
     const action = this.actions.get(name);

@@ -4,8 +4,10 @@ import { planksTexture } from '../../engine/assets';
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { createWater } from '../../engine/water';
-import { GAFFER, GAFFER_CHAR, GOAT, STATUE_CHAR, YSALINE, YSALINE_CHAR } from '../characters';
+import { ALDO, ALDO_CHAR, GAFFER, GAFFER_CHAR, GOAT, GUSTAVE, MOPSY, MOPSY_CHAR, STATUE_CHAR, YSALINE, YSALINE_CHAR } from '../characters';
 import { animateGoat, lampPost, makeGoat, makeParasol } from '../props';
+import { animateCrab, crumb, crumbSpot, CRUMB_TOTAL, makeCrab } from '../sets';
+import { chinCount, CHIN_NEEDED } from '../quests';
 
 const DOCK_FRONT = 5.2;
 const DOCK_BACK = -2.4;
@@ -86,7 +88,7 @@ export const quay: Scene = {
     rt.model('Prop_Cannon', [8.8, 0, -1.2], { rotY: Math.PI * 0.85 });
     for (const [x, z, r] of [[-8.4, -1.4, 0], [-7.7, -1.8, 1], [-8.0, -0.8, 2.2]]) rt.model('Prop_Barrel', [x, 0, z], { rotY: r });
     rt.model('Prop_Barrel', [-7.9, 0.62, -1.35], { rotY: 0.4 });
-    rt.model('Prop_Bucket_Fishes', [2.2, 0, -1.6], { rotY: -0.4 });
+    rt.model('Prop_Bucket_Fishes', [2.2, 0, -1.6], { rotY: -0.4, tag: 'fishBucket' });
     rt.model('Prop_Anchor', [-3.8, 0, -1.6], { rotY: 0.3 });
     rt.model('Prop_Chest_Closed', [9.6, 0, 1.6], { rotY: -1.2 });
     lampPost(rt, [-4.5, 0, -1.9]);
@@ -153,9 +155,43 @@ export const quay: Scene = {
 
     // Ysaline (only during the prologue)
     rt.actor('ysaline', YSALINE_CHAR, { x: -1.2, z: 2.6 }, { x: -3, z: 2.6 });
+
+    // Interlude: a heap of sand delivered for Smarm's beach volleyball, and Mopsy sitting on it
+    const heap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), rt.mat(0xe2c890, { roughness: 1 }));
+    heap.scale.set(1.1, 0.45, 0.9);
+    heap.position.set(-6.4, 0, -1.3);
+    heap.castShadow = heap.receiveShadow = true;
+    rt.add(heap);
+    rt.tag('sandHeap', heap);
+    const mopsy = rt.actor('mopsy', MOPSY_CHAR, { x: -6.4, z: -1.1 }, { x: -2, z: 6 });
+    mopsy.root.position.y = 0.3;
+    mopsy.pose('Duck', 0.5);
+    rt.actor('aldo', ALDO_CHAR, { x: 9.8, z: -0.4 }, { x: 4, z: 6 });
+
+    // Gustave, sworn crab and notary
+    const crab = makeCrab();
+    crab.position.set(1.7, 0, 0.4);
+    crab.rotation.y = -1.2;
+    rt.add(crab);
+    rt.tag('gustave', crab);
+    rt.onUpdate((_, t) => animateCrab(crab, t));
+
+    // The statue's improved chin (side quest)
+    const chin = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: 0xb6b2a8, roughness: 0.9 }));
+    chin.scale.set(1.2, 0.9, 1.1);
+    chin.position.set(0.4, 3.0, -0.72);
+    rt.add(chin);
+    rt.tag('bigChin', chin);
+
+    crumb(rt, 'crumbQ1', [-1.0, 0, 3.7]);
+    crumb(rt, 'crumbQ2', [6.0, 0, 3.9]);
   },
 
   update(g, rt) {
+    const chin = rt.get('bigChin');
+    if (chin) chin.visible = !!g.flags.bigChin;
+    const bucket = rt.get('fishBucket');
+    if (bucket) bucket.visible = !g.flags.tookBucket;
     const goat = rt.get('goat');
     goat?.getObjectByName('brochure')?.traverse((c) => (c.visible = !g.flags.goatFed));
     const spyglass = rt.get('spyglassProp');
@@ -168,9 +204,25 @@ export const quay: Scene = {
       name: 'the Second Wind',
       walkTo: { x: -8.5, z: 0.6 },
       verbs: {
-        look: (g) => g.say('My ship, the Second Wind. She survived the cannonball better than my mailbox did.'),
-        open: (g) => g.say('Not now. I have an island to get back first. Mine, specifically.'),
-        use: (g) => g.say("I'm not leaving. They've only just declared me dead; I want to know why."),
+        look: (g) =>
+          g.flags.deckSand && g.flags.deckPalm
+            ? g.say('The Second Wind, now with a beach on deck. Every sailor\'s dream. Every sailor\'s nightmare, too.')
+            : g.say('My ship, the Second Wind. She survived the cannonball better than my mailbox did.'),
+        open: (g) => sail(g),
+        use: (g) => sail(g),
+        walk: (g) => sail(g),
+      },
+      useWith: {
+        sandBucket: async (g) => {
+          g.removeItem('sandBucket');
+          g.flags.deckSand = true;
+          await g.say('I spread the sand all over the deck. Very convincing. If you squint. And are seasick.');
+        },
+        palm: async (g) => {
+          g.removeItem('palm');
+          g.flags.deckPalm = true;
+          await g.say('And a potted palm by the wheel. Welcome to Beach Deck.');
+        },
       },
     },
     {
@@ -194,9 +246,16 @@ export const quay: Scene = {
           await g.say("The plaque says: 'Captain Barnaby Shortrope. Tragically deceased. Certified by O. Smarm.'");
           await g.say('Deceased?! I was on my honeymoon!');
           g.flags.sawStatue = true;
+          if (g.flags.actOneDone && !g.flags.bigChin) await g.say('Everyone has an opinion on that chin. I should collect them. Then ignore them.');
         },
         talk: (g) => g.say('Hello, handsome.'),
         pickup: (g) => g.say("It's heavier than me. And better looking, apparently."),
+      },
+      useWith: {
+        clay: (g) => sculpt(g),
+      },
+      giveWith: {
+        clay: (g) => sculpt(g),
       },
     },
     {
@@ -207,8 +266,9 @@ export const quay: Scene = {
         look: (g) => g.say('My mailbox. Well. My mail-pancake.'),
         open: async (g) => {
           await g.say("There's a letter inside, slightly flattened.");
-          await g.say("'Dear Mr Shortrope (deceased), your house has been sold. Kind regards, O. Smarm.'");
-          await g.say('Charming. Ysaline is going to love this.');
+          await g.say("'Dear Mr Shortrope (deceased), your house has been sold for 7,350 doubloons. Kind regards, O. Smarm.'");
+          await g.say('7,350! For a house with a sea view and a goat! Ysaline is going to love this.');
+          g.flags.knowsPrice = true;
         },
         pickup: (g) => g.say("It's part of the dock now."),
       },
@@ -324,6 +384,15 @@ export const quay: Scene = {
               },
             },
             {
+              text: "What do you think of my statue's chin?",
+              when: (g) => !!g.flags.sawStatue && !g.flags['chin:gaffer'] && !g.flags.bigChin,
+              run: async (g) => {
+                await g.sayAs(GAFFER, "Seen bigger. On a whale. Trim it, Captain, it'll scare the fish.");
+                g.flags['chin:gaffer'] = true;
+                await g.say(`Opinion ${g.count('chin:')} on the chin. Noted.`);
+              },
+            },
+            {
               text: 'Goodbye.',
               run: async (g) => {
                 await g.sayAs(GAFFER, 'Mind the termites.');
@@ -335,6 +404,174 @@ export const quay: Scene = {
       useWith: { chairleg: (g) => swapLeg(g) },
       giveWith: { chairleg: (g) => swapLeg(g) },
     },
+    {
+      id: 'fishBucket',
+      name: 'bucket of fish',
+      walkTo: { x: 2.2, z: 0.4 },
+      visible: (g) => !g.flags.tookBucket,
+      verbs: {
+        look: (g) => g.say('A bucket of herrings, abandoned by a fisherman who has bought a timeshare.'),
+        pickup: async (g) => {
+          g.flags.tookBucket = true;
+          g.addItem('bucketFish');
+          await g.say('A bucket of fish. Smells like opportunity. And fish.');
+        },
+      },
+    },
+    {
+      id: 'sandHeap',
+      name: 'heap of sand',
+      walkTo: { x: -5.6, z: 0.7 },
+      visible: (g) => !!g.flags.actOneDone,
+      verbs: {
+        look: (g) => g.say("A heap of sand, delivered for Smarm's beach volleyball court. The only dry land Mopsy trusts."),
+        pickup: (g) => g.say('With my bare hands? I need something to carry it in.'),
+      },
+      useWith: {
+        bucket: async (g) => {
+          g.removeItem('bucket');
+          g.addItem('sandBucket');
+          await g.say('I fill the bucket with sand. A beach to go.');
+        },
+        bucketFish: (g) => g.say('The bucket is full of fish. Sand and herrings would make a very regional dish.'),
+      },
+    },
+    {
+      id: 'mopsy',
+      name: 'Mopsy',
+      walkTo: { x: -5.4, z: 0.9 },
+      visible: (g) => !!g.flags.actOneDone && !g.flags.crewMopsy,
+      verbs: {
+        look: (g) => g.say('Mopsy, navigator. Best charts in the archipelago, worst stomach. She only reads maps on dry land.'),
+        talk: (g) =>
+          g.dialogue('mopsy', [
+            {
+              text: 'Fancy a voyage? Five islands, one Great Stamp, no refunds.',
+              when: (g) => !(g.flags.deckSand && g.flags.deckPalm),
+              run: async (g) => {
+                await g.sayAs(MOPSY, 'A voyage? On a boat? On the WATER?');
+                await g.sayAs(MOPSY, "I only read maps on dry land. The moment it moves, I'm green and the map's in the sea.");
+                await g.sayAs(MOPSY, 'Find me a boat that feels like a beach, Captain, and I\'ll navigate you to the moon.');
+                g.flags.knowsMopsy = true;
+              },
+            },
+            {
+              text: "Come and see the Second Wind. She's... a beach now.",
+              when: (g) => !!(g.flags.deckSand && g.flags.deckPalm),
+              run: async (g) => {
+                await g.sayAs(MOPSY, 'Sand underfoot... a palm... the gentle sound of... is that the sea?');
+                await g.say("It's a seashell. Hold it to your ear. Don't look over the side.");
+                await g.sayAs(MOPSY, "Captain, it's a beach. I'm in! Navigator Mopsy, reporting for dry duty.");
+                g.flags.crewMopsy = true;
+                await crewCheck(g);
+                return 'exit';
+              },
+            },
+            {
+              text: 'Bye, Mopsy.',
+              run: async (g) => {
+                await g.sayAs(MOPSY, 'Mind the edge of the dock. It moves when you look at it.');
+                return 'exit';
+              },
+            },
+          ]),
+      },
+    },
+    {
+      id: 'aldo',
+      name: 'Big Aldo',
+      walkTo: { x: 8.9, z: 0.8 },
+      visible: (g) => !!g.flags.actOneDone && !g.flags.crewAldo,
+      verbs: {
+        look: (g) => g.say('Big Aldo, the finest gunner in the archipelago. He has never fired a shot. He has feelings about it.'),
+        talk: (g) =>
+          g.dialogue('aldo', [
+            {
+              text: 'Aldo! Join my crew. We may need to blow up the odd wall.',
+              run: async (g) => {
+                await g.sayAs(ALDO, "I don't fire at things with feelings, Captain.");
+                await g.say("Walls don't have feelings.");
+                await g.sayAs(ALDO, "That's what they said about the lighthouse. It cried for a week. Well, it leaked.");
+                await g.sayAs(ALDO, "Bring me a doctor's note. Signed. Stating that a wall has no feelings. Then I'm yours.");
+                g.flags.knowsAldo = true;
+              },
+            },
+            {
+              text: "Who's a doctor around here?",
+              when: (g) => !!g.flags.knowsAldo,
+              run: (g) => g.sayAs(ALDO, "Doc Wobble, at the Touchy Herring. Ship's surgeon. Retired. Mostly from medicine."),
+            },
+            {
+              text: 'See you, Aldo.',
+              run: async (g) => {
+                await g.sayAs(ALDO, 'Be gentle with the bollards. They\'ve been through a lot.');
+                return 'exit';
+              },
+            },
+          ]),
+      },
+      giveWith: {
+        wallNote: async (g) => {
+          g.removeItem('wallNote');
+          await g.sayAs(ALDO, "'This wall has no feelings.' Signed and everything!");
+          await g.sayAs(ALDO, 'Oh, the poor thing. Imagine having no feelings. Right. I\'m in, Captain.');
+          await g.sayAs(ALDO, "Call me when there's a heartless wall to knock down. I'll be on board, crying quietly.");
+          g.flags.crewAldo = true;
+          g.addItem('aldo');
+          await crewCheck(g);
+        },
+      },
+    },
+    {
+      id: 'gustave',
+      name: 'Gustave the crab',
+      walkTo: { x: 1.4, z: 1.6 },
+      visible: (g) => !!g.flags.actOneDone,
+      verbs: {
+        look: (g) => g.say('Gustave, sworn crab. Notary, witness to everything, paid in crumbs. He has a tiny hat. It is very official.'),
+        talk: (g) =>
+          g.dialogue('gustave', [
+            {
+              text: 'Who are you?',
+              once: true,
+              run: async (g) => {
+                await g.sayAs(GUSTAVE, '*click click* Gustave. Sworn notary. I witness everything. Absolutely everything.');
+                await g.sayAs(GUSTAVE, 'My fee is crumbs. Rare ones. Thirty of them, and I will notarise anything you like.');
+                await g.say('Anything?');
+                await g.sayAs(GUSTAVE, 'Your right to a second ending, for instance. Very popular with heroes.');
+                g.flags.metGustave = true;
+              },
+            },
+            {
+              text: 'Where do I find rare crumbs?',
+              when: (g) => !!g.flags.metGustave,
+              run: (g) => g.sayAs(GUSTAVE, `Everywhere people eat and nobody sweeps. Two per place, roughly. You have ${g.count('crumb:')} of ${CRUMB_TOTAL}.`),
+            },
+            {
+              text: 'Goodbye, Gustave.',
+              run: async (g) => {
+                await g.sayAs(GUSTAVE, 'Witnessed. *click*');
+                return 'exit';
+              },
+            },
+          ]),
+      },
+      giveWith: {
+        crumbs: async (g) => {
+          const n = g.count('crumb:');
+          if (n < CRUMB_TOTAL) {
+            await g.sayAs(GUSTAVE, `${n} crumbs? My fee is ${CRUMB_TOTAL}. A notary who works for less is a hobbyist.`);
+            return;
+          }
+          g.removeItem('crumbs');
+          g.flags.secondEnding = true;
+          await g.sayAs(GUSTAVE, '*munch* Thirty rare crumbs. Exquisite. Especially the one from the hold.');
+          await g.sayAs(GUSTAVE, 'I hereby notarise your right to a second ending. *click* Witnessed.');
+        },
+      },
+    },
+    crumbSpot('crumbQ1', [-1.0, 0, 3.7]),
+    crumbSpot('crumbQ2', [6.0, 0, 3.9]),
     {
       id: 'ysaline',
       name: 'Ysaline',
@@ -348,11 +585,20 @@ export const quay: Scene = {
       name: 'Town square',
       box: { center: [11.4, 1.5, 2.2], size: [1.6, 3, 5] },
       walkTo: { x: 10.6, z: 2.4 },
-      exitTo: { scene: 'square', at: { x: -10.4, z: 2.2 }, faceTo: { x: 0, z: 2.2 } },
+      verbs: {
+        walk: (g) =>
+          g.flags.actVDone && !g.flags.gameWon
+            ? g.goto('ceremony', { x: -10.4, z: 2.2 }, { x: 0, z: 2.2 })
+            : g.goto('square', { x: -10.4, z: 2.2 }, { x: 0, z: 2.2 }),
+      },
     },
   ],
 
   onEnter: async (g) => {
+    if (g.flags.allPieces && !g.flags.robbed) {
+      await robbery(g);
+      return;
+    }
     if (g.flags.introDone) return;
     await g.narrate('Escape from Ruckus Island\n\nPrologue: home from the honeymoon');
     await g.narrate("Three months after the wedding, the Shortropes' ship docks at Port Ruckus. A cannon fires at them.");
@@ -382,4 +628,48 @@ async function swapLeg(g: Game) {
   await g.sayAs(GAFFER, "...It fits! I can stand! I haven't stood since the Battle of the Soggy Biscuit!");
   await g.sayAs(GAFFER, "Here, take the spyglass. Can't stand AND look at things, at my age.");
   g.addItem('spyglass');
+}
+
+async function sail(g: Game) {
+  if (!g.flags.actOneDone) {
+    await g.say("I'm not leaving. They've only just declared me dead; I want to know why.");
+    return;
+  }
+  if (!g.flags.crewReady) {
+    const missing = [!g.flags.crewMopsy && 'a navigator', !g.flags.crewAldo && 'a gunner', !g.flags.crewQuill && 'a cook'].filter(Boolean);
+    await g.say(`No boat leaves port with fewer than three crew. I still need ${missing.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`);
+    return;
+  }
+  await g.goto('deck', { x: 0, z: 2 }, { x: 0, z: -4 });
+}
+
+/** Called when someone joins: once the three are aboard, the boat can sail. */
+export async function crewCheck(g: Game) {
+  if (g.flags.crewMopsy && g.flags.crewAldo && g.flags.crewQuill && !g.flags.crewReady) {
+    g.flags.crewReady = true;
+    await g.narrate('A navigator, a gunner and a cook. The Second Wind has a crew.\n\nBoard her on the quay to sail to the five islands.');
+  }
+}
+
+/** Act III opening: back home with the five pieces, Barnaby is robbed and wakes up at the club. */
+async function robbery(g: Game) {
+  g.flags.robbed = true;
+  await g.say('Home! Five pieces of the Great Stamp, safe in my pockets. Nothing can go wrong now.');
+  await g.narrate('Something goes wrong.\n\nA sack. A smell of sun cream. A voice: "Welcome, valued guest!"');
+  for (const piece of ['ink', 'die', 'instructions', 'inkpad', 'oath']) g.removeItem(piece);
+  await g.narrate('Act III: the escape');
+  await g.goto('club', { x: -2, z: 2.6 }, { x: 0, z: 0 });
+}
+
+
+/** Side quest: after five opinions on the chin, the clay makes it bigger. */
+async function sculpt(g: Game) {
+  if (chinCount(g) < CHIN_NEEDED) {
+    await g.say(`Art is a democracy. I need more opinions on the chin first: ${chinCount(g)} of ${CHIN_NEEDED}.`);
+    return;
+  }
+  g.removeItem('clay');
+  g.flags.bigChin = true;
+  await g.say('Five opinions, all unanimous: "less chin". So, naturally...');
+  await g.say('...MORE chin. There. Now it looks like me on a good day. A very good day.');
 }

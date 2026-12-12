@@ -1,4 +1,6 @@
-import type { Item } from '../engine/types';
+import type { Action, Item } from '../engine/types';
+import { readRules } from './scenes/club';
+import { stampTheCertificate } from './scenes/ceremony';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -18,6 +20,23 @@ function vgrad(ctx: Ctx, y0: number, y1: number, a: string, b: string) {
   g.addColorStop(1, b);
   return g;
 }
+
+/** A simple icon: an emoji on a soft parchment disc. */
+function emoji(symbol: string, tint = '#e8d8b0') {
+  return (ctx: Ctx) => {
+    const g = ctx.createRadialGradient(60, 40, 4, 60, 40, 40);
+    g.addColorStop(0, tint);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 120, 80);
+    ctx.font = '50px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(symbol, 60, 44);
+  };
+}
+
+const simple = (id: string, name: string, symbol: string, look: Item['look'], tint?: string): Item => ({ id, name, look, icon: emoji(symbol, tint) });
 
 export const ITEMS: Item[] = [
   {
@@ -141,4 +160,97 @@ export const ITEMS: Item[] = [
       ctx.restore();
     },
   },
+  // ───────── Acts I–VI ─────────
+  simple('certificate', 'death certificate', '📜', "My death certificate. Stamped with the Great Stamp. It's the most valid thing about me."),
+  simple('keyring', "Smarm's keyring", '🔑', "A keyring from Smarm: 'One week a year in YOUR timeshare!' The key doesn't fit anything. That's the point."),
+  simple('crumbs', 'bag of rare crumbs', '🥖', (g) => `Rare crumbs for Gustave: ${g.count('crumb:')} of 30.`),
+  simple('bucketFish', 'bucket of fish', '🐟', 'A bucket of herrings. They look at me as if this were my fault.'),
+  simple('bucket', 'empty bucket', '🪣', 'An empty bucket. Full of potential.'),
+  simple('sandBucket', 'bucket of sand', '🏖️', 'A bucket of beach. A portable holiday.'),
+  simple('palm', 'potted palm', '🪴', "A potted palm, filed under 'Plants, cheerful'."),
+  simple('brick', 'brick', '🧱', 'A brick from the town hall wall. A wall sample, medically speaking.'),
+  simple('wallNote', "doctor's note", '📝', "'I certify that this wall has no feelings. Signed: Doc Wobble, ship's surgeon (retired, mostly).'"),
+  simple('aldo', 'Big Aldo (on call)', '💪', 'Big Aldo, gunner. He will fire at anything certified unfeeling. He gets a bit teary about it.', '#ffc0b0'),
+  simple('quill', 'Quill (on call)', '🤐', 'Quill, the mime. Ready to say nothing, eloquently.', '#e0e0e0'),
+  simple('herring', 'pickled herring', '🐠', 'A pickled herring from Meg. A local delicacy, in the sense that it is local.'),
+  simple('scissors', 'kitchen scissors', '✂️', "Meg's kitchen scissors. 'For herbs and arguments', says the label."),
+  simple('poster', 'advertising poster', '🪧', "'SMARM: you deserve better. So do we. Sign here.'"),
+  simple('cutWords', 'cut-out words', '🔤', 'Words cut out of a timeshare brochure: DISAPPOINTING, OVERPRICED, TEDIOUS, AVOID...'),
+  simple('review', 'savage review', '📰', "A review of Basil's poems, made entirely of Smarm's own adverts. It's devastating. It has coupons."),
+  simple('ink', 'hatful of ink', '🎩', "Octopus ink, in my hat. Piece one of the Great Stamp. My hat will never be the same.", '#b0a0ff'),
+  simple('gong', 'brass gong', '🔔', "The gong from Noonday's clock. Flat, heavy, heat-proof. A griddle's dream."),
+  simple('die', 'engraved die', '🔩', 'The die of the Great Stamp. Slightly crêpe-scented.', '#ffe0a0'),
+  simple('crepe', 'crêpe', '🥞', 'A warm crêpe from Noonday Isle. It was cooked on a priceless legal artefact.'),
+  simple('moustache', 'fake moustache', '🥸', "A fake moustache, lost in 1887. It's in better condition than I am."),
+  simple('instructions', "Morvan's instructions", '📘', "The instructions for the Great Stamp. Step one: read everything. There is no step two."),
+  simple('jars', 'three empty jars', '🫙', 'Three empty jars from the temple. Excellent acoustics.'),
+  simple('jarOpen', "jar of 'OPEN'", '🫙', "A jar with an echo inside: 'OPEN! open! open...'", '#ffe080'),
+  simple('jarDoor', "jar of 'DOOR'", '🫙', "A jar with an echo inside: 'DOOR! door! door...'", '#80e0ff'),
+  simple('jarNow', "jar of 'NOW'", '🫙', "A jar with an echo inside: 'NOW! now! now...'", '#ff9a80'),
+  simple('inkpad', 'sacred ink pad', '🟦', 'The ink pad of the Great Stamp. The monks used it as a meditation cushion. It is very relaxed.', '#a0c0ff'),
+  simple('sock', 'odd sock', '🧦', "My left sock. It has writing on it. I've been walking on a legal document since the prologue."),
+  simple('oath', 'oath sock', '🧦', 'The pair, reunited: on the back, the oath of the Great Stamp. It smells of commitment.', '#ffd0a0'),
+  simple('lunchbox', 'lost lunchbox', '🍱', "A lunchbox, lost in 1962. It's matured."),
+  simple('feather', 'parrot feather', '🪶', 'A parrot feather. Holding it makes my nose itch. Therapeutic, apparently.'),
+  simple('ricecake', 'rice cake', '🍘', 'A rice cake from the temple offerings. It tastes of silence.'),
+  simple('spade', 'beach spade', '⛏️', 'A plastic spade. For escape tunnels and sandcastles. Mostly sandcastles.'),
+  simple('costume', 'entertainer costume', '🎭', "A sequinned 'Fun Squad' costume. It's cursed with enthusiasm."),
+  simple('canape', 'canapé', '🍢', 'A canapé from the club buffet. All-inclusive, including the regret.'),
+  simple('clay', 'lump of clay', '🟫', 'Clay from the pottery class. Ideal for chins.'),
+  simple('rules', 'club rules', '📕', (g) => (g.flags.readRules ? "The club rules. 47 pages. I've read them all. Every word." : 'The Eternal Palms Club rules. 47 pages. Open them to read.')),
+  simple('sardines', 'tin of sardines', '🥫', 'Sardines from the hold. Seagulls would sell their mothers for these.'),
+  simple('petitfour', 'petit four', '🧁', 'A petit four from the investors\' buffet. It costs more than a house. Not my house. A small house.'),
+  simple('familyTree', 'family tree', '🌳', "Smarm's family tree, from his safe: great-grandson of Morvan the Pettifogger. Disinherited for not filling in a form."),
+  simple('decaf', 'decaf coffee', '☕', "Quibble's decaf. 'Makes you feel small', says the cup."),
+  simple('greatStamp', 'Great Stamp', '🔏', 'The Great Stamp, whole again. It hums. It wants to be used. It wants to be read to.', '#ffe9a8'),
+  simple('clause', 'maintenance clause', '📄', "One page, drafted by Aunt Ursula: 'The signatory shall pay the maintenance of the whole archipelago, roofs included, for life.'"),
+  simple('fileGrumpy', 'grumpy file', '🗂️', "A file labelled 'Complaints about complaints'. Definitely grumpy.", '#ffb0a0'),
+  simple('fileWistful', 'wistful file', '🗂️', "A file labelled 'Things that were nicer before'. Wistful.", '#b0c8ff'),
+  simple('fileGiddy', 'giddy file', '🗂️', "A file labelled 'Parties, birthdays, sudden naps'. Giddy.", '#fff0a0'),
 ];
+
+// ───────── Using one item with another ─────────
+
+function combo(a: string, b: string, action: Action) {
+  const item = ITEMS.find((i) => i.id === a)!;
+  item.combine = { ...item.combine, [b]: action };
+}
+
+combo('scissors', 'poster', async (g) => {
+  g.removeItem('poster');
+  g.addItem('cutWords');
+  await g.say('Snip, snip. I cut out the nastiest words: DISAPPOINTING, OVERPRICED, TEDIOUS, AVOID, and "terms and conditions apply".');
+  await g.say('Now I need something to stick them on.');
+});
+combo('cutWords', 'brochure', async (g) => {
+  g.removeItem('cutWords');
+  g.removeItem('brochure');
+  g.addItem('review');
+  await g.say("I glue the words onto the back of Smarm's brochure. A review, made entirely of his own adverts. It's savage. It has coupons.");
+});
+combo('cutWords', 'certificate', (g) => g.say('Not on my death certificate. It has suffered enough.'));
+combo('greatStamp', 'certificate', (g) => stampTheCertificate(g));
+combo('jars', 'quill', (g) => g.say('Quill can mime a jar beautifully. But I need something to fill these with.'));
+
+function opens(id: string, action: Action) {
+  ITEMS.find((i) => i.id === id)!.open = action;
+}
+
+opens('rules', (g) => readRules(g));
+opens('certificate', (g) =>
+  g.readDocument('Certificate of Death', [
+    'CERTIFICATE OF DEATH\n\nThis is to certify that Captain Barnaby SHORTROPE is deceased.\n\nCause of death: Paperwork.\n\nCertified by: O. Smarm, Notary (acting).\n\n[THE GREAT STAMP]',
+  ]).then(() => undefined),
+);
+opens('instructions', (g) =>
+  g.readDocument('Instructions for the Great Stamp', [
+    'INSTRUCTIONS FOR THE GREAT STAMP\n\nStep 1. Read the whole document before stamping.\n\nThere is no step 2.',
+    'NOTE\n\nThe Stamp only obeys someone who has read the whole document.\n\nThe Stamp can cancel what it has stamped. Nothing else can.\n\n— M. the P.',
+  ]).then(() => undefined),
+);
+opens('clause', (g) =>
+  g.readDocument('One extra page', [
+    'ANNEX 601\n\nThe signatory of this contract shall pay the maintenance of the whole archipelago, roofs, jetties and statues included, for life.\n\nDrafted by U., Archivist (mood: delighted).',
+  ]).then(() => undefined),
+);
+opens('familyTree', (g) => g.say('Smarm, son of Smarm, grandson of Smarm, great-grandson of... MORVAN THE PETTIFOGGER. Disinherited. "Never filled in a form."'));

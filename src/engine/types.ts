@@ -90,6 +90,8 @@ export interface Item {
   icon: (ctx: CanvasRenderingContext2D) => void;
   /** "Use <this item> with <other item>" */
   combine?: Record<string, Action>;
+  /** "Open" this item (read a document, look inside...). */
+  open?: Action;
 }
 
 export interface DialogueOption {

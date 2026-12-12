@@ -79,6 +79,8 @@ export class World {
     this.outline.renderScene = rt.three;
     this.outline.selectedObjects = [];
     this.renderer.toneMappingExposure = rt.exposure;
+    this.bloom.strength = rt.bloom.strength;
+    this.bloom.threshold = rt.bloom.threshold;
     this.spec = rt.def.camera;
     this.camera.fov = this.spec.fov ?? 40;
     this.camera.updateProjectionMatrix();

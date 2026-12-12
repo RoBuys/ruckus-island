@@ -38,7 +38,10 @@ export interface GameConfig {
   scenes: Scene[];
   items: Item[];
   start: { scene: string; at: Point; faceTo?: Point };
-  hero: CharacterSpec;
+  /** Playable characters by id; the first one starts. */
+  heroes: Record<string, CharacterSpec>;
+  /** What clicking on the player's own character does. */
+  self?: Hotspot;
 }
 
 interface Speech {
@@ -55,6 +58,7 @@ export class Game {
   private runtimes = new Map<string, SceneRuntime>();
   private rt!: SceneRuntime;
   private hero!: Actor;
+  private heroActors = new Map<string, Actor>();
   private state: SaveData;
   private store: SaveStore;
   private hadSave: boolean;
@@ -87,10 +91,16 @@ export class Game {
       heading: 0,
       inventory: [],
       flags: {},
+      hero: Object.keys(config.heroes)[0],
     };
+    this.state.hero ??= Object.keys(config.heroes)[0];
     this.ui = new UI(config.root, (v) => {
       if (v === 'menu') {
         this.menu.toggle();
+        return;
+      }
+      if (v === 'switch') {
+        if (!this.busy && !this.menu.open && !this.inDialogue) void this.run(() => this.switchHero());
         return;
       }
       if (this.busy || this.menu.open) return;
@@ -103,7 +113,7 @@ export class Game {
   async start() {
     this.world = new World(this.ui.viewport);
     await loadModels(this.config.models, (done, total) => this.ui.setLoading(done / total));
-    this.hero = new Actor('hero', this.config.hero);
+    this.hero = this.heroActor(this.state.hero!);
 
     const startAt = { x: this.state.x, z: this.state.z };
     this.enterScene(this.state.scene, startAt);
@@ -200,6 +210,9 @@ export class Game {
     this.verb = 'walk';
     this.pendingItem = null;
     this.hero.stop();
+    this.hero.root.removeFromParent();
+    this.state.hero ??= Object.keys(this.config.heroes)[0];
+    this.hero = this.heroActor(this.state.hero);
     this.enterScene(this.state.scene, savedPoint(this.state));
     this.hero.setHeading(this.state.heading, true);
     this.save();
@@ -230,9 +243,87 @@ export class Game {
     this.save();
   }
 
-  /** The hero says something. */
+  /** The character the player controls says something. */
   say(text: string): Promise<void> {
-    return this.speak(this.config.hero.speaker, text);
+    return this.speak(this.config.heroes[this.heroId].speaker, text);
+  }
+
+  /** Id of the character the player controls. */
+  get heroId(): string {
+    return this.state.hero ?? Object.keys(this.config.heroes)[0];
+  }
+
+  /** Id of the current scene. */
+  get sceneId(): string {
+    return this.state.scene;
+  }
+
+  /** How many flags start with a prefix (e.g. collected crumbs). */
+  count(prefix: string): number {
+    return Object.keys(this.state.flags).filter((k) => k.startsWith(prefix) && this.state.flags[k]).length;
+  }
+
+  private heroActor(id: string): Actor {
+    let a = this.heroActors.get(id);
+    if (!a) {
+      const spec = this.config.heroes[id];
+      if (!spec) throw new Error(`Unknown hero ${id}`);
+      a = new Actor(id, spec);
+      if (this.config.self) {
+        const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.8, spec.height, 0.8), new THREE.MeshBasicMaterial({ visible: false }));
+        proxy.position.y = spec.height / 2;
+        proxy.userData.hotspot = this.config.self.id;
+        a.root.add(proxy);
+        a.root.userData.selfProxy = proxy;
+      }
+      this.heroActors.set(id, a);
+    }
+    return a;
+  }
+
+  /** Remembers where a playable character is, so switching back finds them there. */
+  placeHero(id: string, scene: string, at: Point, heading = 0) {
+    this.state.party ??= {};
+    this.state.party[id] = { scene, x: at.x, z: at.z, heading };
+  }
+
+  /** Switches control to another playable character (the next one if none is given). */
+  async switchHero(to?: string) {
+    const ids = Object.keys(this.config.heroes);
+    const next = to ?? ids[(ids.indexOf(this.heroId) + 1) % ids.length];
+    if (next === this.heroId) return;
+    const where = this.state.party?.[next];
+    if (!where) return;
+    const p = this.hero.position;
+    this.placeHero(this.heroId, this.state.scene, p, this.hero.getHeading());
+    this.ui.setFade(1, 300);
+    await this.wait(0.31);
+    this.hero.stop();
+    this.hero.root.removeFromParent();
+    this.state.hero = next;
+    this.hero = this.heroActor(next);
+    this.verb = 'walk';
+    this.pendingItem = null;
+    this.enterScene(where.scene, { x: where.x, z: where.z });
+    this.hero.setHeading(where.heading, true);
+    this.save();
+    this.ui.setFade(0, 450);
+    const onEnter = this.rt.def.onEnter;
+    if (onEnter) await onEnter(this);
+  }
+
+  /** Shows choices in the dialogue area and waits for one (without the hero repeating it). */
+  async choose(options: string[]): Promise<number> {
+    this.inDialogue = true;
+    const pick = await new Promise<number>((resolve) => this.ui.showDialogue(options, resolve));
+    this.ui.hideDialogue();
+    this.inDialogue = false;
+    return pick;
+  }
+
+  /** Opens a long document page by page. Resolves true if the player read to the last page. */
+  readDocument(title: string, pages: string[]): Promise<boolean> {
+    return new Promise((resolve) => this.ui.showReader(title, pages, resolve));
   }
 
   /** Someone else says something. */
@@ -257,7 +348,7 @@ export class Game {
 
   /** An actor of the current scene (or the hero, with id 'hero'). */
   actor(id: string): Actor | undefined {
-    return id === 'hero' ? this.hero : this.rt.actors.get(id);
+    return id === 'hero' || id === this.heroId ? this.hero : this.rt.actors.get(id);
   }
 
   /** Plays a one-off animation on an actor and waits for it. */
@@ -320,6 +411,7 @@ export class Game {
     }
     this.rt = rt;
     this.state.scene = id;
+    this.hero.root.scale.setScalar(1);
     rt.three.add(this.hero.root);
     this.hero.setPosition(at);
     if (faceTo) this.hero.faceTowards(faceTo, true);
@@ -374,10 +466,16 @@ export class Game {
   private hotspotUnderPointer(e: PointerEvent): Hotspot | null {
     this.pointerRay(e);
     const visible = new Set(this.visibleHotspots().map((h) => h.id));
-    const hits = this.raycaster.intersectObjects(this.rt.proxies.filter((p) => visible.has(p.userData.hotspot)), false);
+    const targets: THREE.Object3D[] = this.rt.proxies.filter((p) => visible.has(p.userData.hotspot));
+    const self = this.hero.root.userData.selfProxy as THREE.Object3D | undefined;
+    if (self) targets.push(self);
+    const hits = this.raycaster.intersectObjects(targets, false);
     if (!hits.length) return null;
-    return this.rt.def.hotspots.find((h) => h.id === hits[0].object.userData.hotspot) ?? null;
+    const id = hits[0].object.userData.hotspot;
+    if (this.config.self && id === this.config.self.id) return this.config.self;
+    return this.rt.def.hotspots.find((h) => h.id === id) ?? null;
   }
+
 
   private onHover(e: PointerEvent) {
     if (this.busy) {
@@ -386,7 +484,8 @@ export class Game {
     }
     const h = this.hotspotUnderPointer(e);
     this.hoverHotspot = h;
-    this.world.highlight(h && !h.box ? (this.rt.get(h.id) ?? null) : null);
+    const isSelf = !!h && h === this.config.self;
+    this.world.highlight(h && !h.box ? (isSelf ? this.hero.root : (this.rt.get(h.id) ?? null)) : null);
   }
 
   private onSceneClick(e: PointerEvent) {
@@ -439,7 +538,7 @@ export class Game {
         void this.run((g) => g.say(`Hello, ${item.name}. ...No, nothing.`));
         break;
       case 'open':
-        void this.run((g) => g.say(pick(DEFAULT_LINES.open)));
+        void this.run(item.open ?? ((g) => g.say(pick(DEFAULT_LINES.open))));
         break;
       default: {
         const text = typeof item.look === 'function' ? item.look(this) : item.look;
@@ -469,12 +568,13 @@ export class Game {
     this.verb = 'walk';
     this.pendingItem = null;
 
-    const center = this.rt.hotspotCenter(h.id);
-    if (verb !== 'look') {
+    const isSelf = h === this.config.self;
+    const center = isSelf ? null : this.rt.hotspotCenter(h.id);
+    if (verb !== 'look' && !isSelf) {
       const to = h.walkTo ?? (center ? { x: center.x, z: center.z + 1 } : this.hero.position);
       await this.walk(to);
     }
-    const faceTo = h.faceTo ?? (center ? { x: center.x, z: center.z } : null);
+    const faceTo = isSelf ? null : (h.faceTo ?? (center ? { x: center.x, z: center.z } : null));
     if (faceTo) this.hero.faceTowards(faceTo);
     await this.wait(0.12);
 
@@ -574,6 +674,7 @@ export class Game {
 
   private updatePanel() {
     this.ui.setBusy(this.busy > 0);
+    this.ui.setSwitch(this.flags.canSwitch ? (Object.keys(this.config.heroes).find((id) => id !== this.heroId) ?? null) : null);
     this.ui.setVerb(this.verb);
     this.ui.renderInventory(
       this.state.inventory.map((id) => this.items.get(id)!).filter(Boolean),

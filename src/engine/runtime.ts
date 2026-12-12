@@ -15,6 +15,8 @@ export class SceneRuntime {
   readonly actors = new Map<string, Actor>();
   readonly proxies: THREE.Mesh[] = [];
   exposure = 1;
+  /** Glow around bright things: strength and the brightness it starts at. */
+  bloom = { strength: 0.35, threshold: 0.88 };
   private updaters: ((dt: number, time: number) => void)[] = [];
 
   constructor(

@@ -8,6 +8,10 @@ export interface SaveData {
   heading: number;
   inventory: string[];
   flags: Record<string, boolean>;
+  /** Which character the player controls (default Barnaby). */
+  hero?: string;
+  /** Where each playable character was left. */
+  party?: Record<string, { scene: string; x: number; z: number; heading: number }>;
 }
 
 /** A saved game in one of the slots. */

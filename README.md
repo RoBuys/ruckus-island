@@ -17,19 +17,27 @@ A comic 3D point-and-click adventure that runs in the browser.
 Captain Barnaby Shortrope comes home from his honeymoon to find he is officially dead,
 his house sold as a timeshare, and the whole island next on the list.
 
-## Status: prototype v0.2 (3D)
+## Status: v0.3, the whole story
 
-Playable: **Prologue + Act I** ("proving you're alive"), four scenes:
+The complete adventure is playable, from the Prologue to the epilogue, in 18 scenes:
 
-| Scene | What happens |
-| --- | --- |
-| Port Ruckus quay | Intro, the memorial statue, the goat, old Gaffer and his spyglass |
-| Town square | The Bureau, the town hall's no-parking zone, Constable Bramble |
-| The Touchy Herring | Touchy Meg, chili soup, a wobbly chair |
-| Bureau of the Living and Similar | Mr Quibble the clerk, and the end of Act I |
+| Part | Where | What happens |
+| --- | --- | --- |
+| Prologue + Act I | Quay, square, tavern, Bureau | Barnaby is officially dead. Get fined to prove he's alive. |
+| Interlude | Town hall, all of Port Ruckus | Aunt Ursula explains the Great Stamp. Gather a crew and fit out the *Second Wind*. |
+| Act II | Five islands, by ship | One piece of the Stamp on each: the Isle of Sighs, Noonday, Counter Rock, Echo Reef, Lost Property Atoll. |
+| Act III | The Eternal Palms Club | Robbed and parked in an all-inclusive resort you can't leave. Read the rules. All of them. |
+| Act IV | Smarm's showroom + the hold | Play as Ysaline and Barnaby in turn (⇄ button) to crack Smarm's safe. |
+| Act V | The volcano archive | Shrink through the small print, past the cookie banners, into Smarm's oldest memory. |
+| Act VI | The ceremony | A duel of compliments, a contract nobody reads, and one Stamp to set things right. |
+
+Side quests: seven dishes for the constable, five opinions on the statue's chin, and
+30 rare crumbs for Gustave the crab, who notarises a second ending.
+
+It is a compact version of the design doc: shorter than the 12–15 hours it plans, with fewer dialogue branches.
 
 <details>
-<summary>Walkthrough (spoilers)</summary>
+<summary>Walkthrough of Act I (spoilers)</summary>
 
 1. Talk to the clerk in the Bureau, then bite the counter: only the living can be fined.
 2. Take a brochure from the stand on the quay and give it to the goat. Pick up the goat.
@@ -38,6 +46,8 @@ Playable: **Prologue + Act I** ("proving you're alive"), four scenes:
 5. Use the spyglass on the constable: he only writes tickets while digesting.
 6. Use the goat on the no-parking zone, give the soup to the constable: you get a fine.
 7. Give the fine to the clerk.
+
+The whole solution, act by act, is the script in `tools/playthrough.js`.
 
 </details>
 
@@ -58,6 +68,10 @@ GitHub Pages or Vercel.
 - Click a verb, then an object. For "Use X with Y" / "Give X to Y": verb, item, then target.
 - Right-click = Look at.
 - Click to skip a line of dialogue.
+- **Open** on an inventory item reads it (rules, certificates, contracts); "Use" one item on
+  another combines them. Your own character can be a target too ("Use moustache on Barnaby").
+- **⇄** (in Act IV) switches between Barnaby and Ysaline. Each keeps their own place.
+- Documents open in a reader: Next / Previous or the arrow keys, Esc to stop reading.
 - **Save / Load** (button next to the verbs, or Esc): 6 save slots with a picture of the scene,
   plus an autosave after every action. Saves stay in your browser; "Export saves" writes them
   to a file and "Import saves" brings them back, on another browser or computer.
@@ -90,10 +104,15 @@ src/
     geometry.ts    walk areas (convex polygons on the ground)
   content/         the game itself
     characters.ts  which model plays whom, speech colours
-    items.ts       inventory items and their icons
+    items.ts       inventory items, their icons, combinations and documents
+    self.ts        clicking on your own character
+    sets.ts        shared sets: sea and sky moods, islands, jetty, crabs, crumbs
+    quests.ts      side quests and the insult duel's lines
     props.ts       objects built from shapes (goat, parasol, chairs, lamps)
     scenes/        one file per scene: set, camera, hotspots, puzzles, dialogues
 public/models/     glTF models (CC0)
+tools/
+  playthrough.js   plays the whole game automatically, as a regression test
 ```
 
 Adding a scene: create `src/content/scenes/<name>.ts` exporting a `Scene`, add it to `src/main.ts`,
@@ -102,7 +121,17 @@ and link it with a hotspot that has `exitTo`.
 In dev mode the game object is available in the browser console as `window.game`
 (for example `game.goto('tavern', {x: 0, z: 1})`). Ground positions are in metres.
 
-The full story (Acts I to VI) is in the "Escape from Ruckus Island" design doc.
+To test the whole story after a change, start a new game in dev and run in the console:
+
+```js
+const { playthrough } = await import('/tools/playthrough.js'); await playthrough();
+```
+
+It plays every act through the game's own scripting, checks the key milestones and reports
+`OK` per act, or the step that failed with the last lines of dialogue. `playthrough(['Act V'])`
+runs one act, and `resumeAfter('Act IV')` restores the state a previous run saved after that act.
+
+The full story is based on the "Escape from Ruckus Island" design doc.
 
 ## Credits and licence
 
