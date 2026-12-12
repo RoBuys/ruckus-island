@@ -35,6 +35,15 @@ export interface CharacterSpec {
   height: number;
   tint?: number;
   speaker: Speaker;
+  /** Wider (above 1) or slimmer (below 1) than the model. */
+  girth?: number;
+  /** Parts of the model to keep: weapons and the parrot are hidden unless listed here. */
+  keep?: string[];
+  /**
+   * Something to wear on the head, built in metres around the top of the head:
+   * origin at the top centre of the skull, y up, z towards the face.
+   */
+  wear?: () => import('three').Object3D;
 }
 
 export interface CameraSpec {

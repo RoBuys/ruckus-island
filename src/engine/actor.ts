@@ -4,6 +4,15 @@ import { angleTo } from './geometry';
 import type { CharacterSpec, Point } from './types';
 
 const WALK_SPEED = 1.7; // metres per second
+
+/** Top of the skull for each model, as a fraction of its height, and how far forward it is (m). */
+const HEAD_TOP: Record<string, [number, number]> = {
+  Characters_Captain_Barbarossa: [0.89, 0],
+  Characters_Anne: [0.99, 0],
+  Characters_Henry: [0.98, 0],
+  Characters_Mako: [0.95, 0],
+  Characters_Sharky: [0.88, 0],
+};
 const TURN_SPEED = 10; // radians per second
 
 /** An animated 3D character: walks, turns, plays gestures. */
@@ -30,6 +39,14 @@ export class Actor {
     const scale = spec.height / Math.max(0.01, box.max.y - box.min.y);
     model.scale.multiplyScalar(scale);
     model.position.y -= box.min.y * scale;
+    // The kit's characters come armed (and one with a parrot): hide that unless asked for
+    model.traverse((c) => {
+      if ((c.name.startsWith('Weapon_') || c.name === 'Ernest') && !spec.keep?.includes(c.name)) c.visible = false;
+    });
+    if (spec.girth) {
+      model.scale.x *= spec.girth;
+      model.scale.z *= spec.girth;
+    }
     if (spec.tint !== undefined) {
       const tint = new THREE.Color(spec.tint);
       model.traverse((c) => {
@@ -43,6 +60,7 @@ export class Actor {
     }
     this.root.add(model);
     this.root.userData.actor = this;
+    if (spec.wear) this.dress(model, spec);
 
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of clips(spec.model)) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -53,6 +71,23 @@ export class Actor {
       }
     });
     this.play('Idle', 0);
+  }
+
+  /** Puts the spec's headwear on the head bone, so it follows the head as it moves. */
+  private dress(model: THREE.Object3D, spec: CharacterSpec) {
+    const head = model.getObjectByName('Head');
+    if (!head) return;
+    const [top, front] = HEAD_TOP[spec.model] ?? [0.96, 0];
+    const item = spec.wear!();
+    const k = spec.height / 1.8;
+    item.scale.multiplyScalar(k);
+    item.position.set(0, top * spec.height, front * k);
+    this.root.add(item);
+    this.root.updateMatrixWorld(true);
+    head.attach(item);
+    item.traverse((o) => {
+      o.castShadow = true;
+    });
   }
 
   get position(): Point {

@@ -109,7 +109,8 @@ src/
     types.ts       Scene, Hotspot, Item, DialogueOption
     geometry.ts    walk areas (convex polygons on the ground)
   content/         the game itself
-    characters.ts  which model plays whom, speech colours
+    characters.ts  which model plays whom, their build, what they wear
+    wardrobe.ts    hats, glasses, beards and flowers made from simple shapes
     items.ts       inventory items, their icons, combinations and documents
     self.ts        clicking on your own character
     sets.ts        shared sets: sea and sky moods, islands, jetty, crabs, crumbs
