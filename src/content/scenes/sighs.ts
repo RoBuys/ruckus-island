@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { BASIL } from '../characters';
+import { BASIL_POEMS, bottle, readFlyer } from '../lore';
 import { chinOption } from '../quests';
 import { animateOctopus, boatHotspot, crumb, crumbSpot, DAY, island, ISLAND_CAMERA, ISLAND_WALK, makeOctopus, pieceFound } from '../sets';
 
@@ -48,6 +49,7 @@ export const sighs: Scene = {
     rt.tag('poster', poster);
 
     crumb(rt, 'crumbI1', [-1.0, 0, 3.4]);
+    bottle(rt, [4.2, 0, 3.4]);
     crumb(rt, 'crumbI2', [6.2, 0, -0.8]);
   },
 
@@ -82,6 +84,7 @@ export const sighs: Scene = {
             },
             {
               text: 'Recite me a poem.',
+              once: true,
               run: async (g) => {
                 await g.sayAs(BASIL, '"Ode to a Wet Rock". Ahem. O rock. You are wet. Why? Because. The end.');
                 await g.say('Wow. That was... brief.');
@@ -94,6 +97,16 @@ export const sighs: Scene = {
               run: (g) => g.sayAs(BASIL, 'Legend says my great-great-great-grandmother swallowed it. It runs in the family. Behind the eyes.'),
             },
             chinOption('basil', BASIL, 'The chin! A chin like a cliff! Make it bigger, I say! Art must be excessive!'),
+            {
+              text: 'Who broke your heart, Basil?',
+              once: true,
+              run: async (g) => {
+                await g.sayAs(BASIL, 'A lighthouse. She blinked at me every night for nine years.');
+                await g.sayAs(BASIL, 'Then I learned she blinks at everyone. It is her job.');
+                await g.say("That's... actually quite sad.");
+                await g.sayAs(BASIL, 'YES! And still I cannot cry! I am dry, Captain. Dry as a ship\'s biscuit.');
+              },
+            },
             {
               text: 'Goodbye, Basil.',
               run: async (g) => {
@@ -110,7 +123,13 @@ export const sighs: Scene = {
       id: 'billboard',
       name: 'billboard',
       walkTo: { x: -4.6, z: -1.2 },
-      verbs: { look: (g) => g.say("One of Smarm's billboards. He has one on every island. Even the ones nobody lives on.") },
+      verbs: {
+        look: async (g) => {
+          await g.say("One of Smarm's billboards. He has one on every island. Even the ones nobody lives on.");
+          await readFlyer(g, 'sighs');
+        },
+        open: (g) => readFlyer(g, 'sighs'),
+      },
     },
     {
       id: 'poster',
@@ -133,11 +152,31 @@ export const sighs: Scene = {
       walkTo: { x: -1.8, z: -1.4 },
       verbs: { look: (g) => g.say("Basil's poems, written in ink he can't produce. In pencil. Smudged by eight elbows.") },
     },
+    {
+      id: 'bottle',
+      name: 'message in a bottle',
+      box: { center: [4.3, 0.15, 3.4], size: [0.7, 0.4, 0.4] },
+      walkTo: { x: 3.6, z: 3.0 },
+      verbs: {
+        look: (g) => g.say('A bottle, washed up on the sand. There are papers rolled up inside.'),
+        open: (g) => readPoems(g),
+        pickup: (g) => readPoems(g),
+      },
+    },
     boatHotspot(),
     crumbSpot('crumbI1', [-1.0, 0, 3.4]),
     crumbSpot('crumbI2', [6.2, 0, -0.8]),
   ],
 };
+
+async function readPoems(g: Game) {
+  await g.say('I fish out the papers. Poems. "Rejected", it says on the first page, in a very proud hand.');
+  const read = await g.readDocument("Basil's rejected poems", BASIL_POEMS);
+  if (read && !g.flags.readPoems) {
+    g.flags.readPoems = true;
+    await g.say('Not good. Not bad either. That is exactly his problem, I suppose. Nobody hates them.');
+  }
+}
 
 async function readReview(g: Game) {
   g.removeItem('review');

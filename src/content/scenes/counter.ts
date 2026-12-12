@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { MORVAN, MORVAN_CHAR, SLEEPER_CHAR } from '../characters';
+
+const QUEUER = { id: 'queue', color: '#b8d8ff' };
+import { flyerHotspot, flyerPost } from '../lore';
 import { chinOption } from '../quests';
 import { boatHotspot, crumb, crumbSpot, DUSK, ghostify, island, ISLAND_CAMERA, ISLAND_WALK, pieceFound } from '../sets';
 
@@ -59,6 +62,7 @@ export const counter: Scene = {
     rt.tag('queue', queue);
 
     crumb(rt, 'crumbC1', [-2.6, 0, 3.4]);
+    flyerPost(rt, [-4.6, 0, 3.2]);
     crumb(rt, 'crumbC2', [-6.2, 0, -0.8]);
   },
 
@@ -111,7 +115,7 @@ export const counter: Scene = {
       walkTo: { x: 7.4, z: 2.2 },
       verbs: {
         look: (g) => g.say('A queue of ghosts. The ghost at the back joined in 1612. The one at the front has forgotten why he came.'),
-        talk: (g) => g.say('"Shh. No pushing in." They know every face in this queue. A new face goes to the back. For four hundred years.'),
+        talk: (g) => talkQueue(g),
         walk: (g) => joinQueue(g),
         use: (g) => joinQueue(g),
       },
@@ -132,6 +136,7 @@ export const counter: Scene = {
       walkTo: { x: 0.6, z: -1.6 },
       verbs: { look: (g) => g.say("A counter of solid granite. Ghosts don't need furniture. They need procedure.") },
     },
+    flyerHotspot('counter', [-4.6, 0, 3.2]),
     boatHotspot(),
     crumbSpot('crumbC1', [-2.6, 0, 3.4]),
     crumbSpot('crumbC2', [-6.2, 0, -0.8]),
@@ -164,4 +169,27 @@ async function joinQueue(g: Game) {
   await g.sayAs(MORVAN, 'My great-grandson never could. He never read a thing in his life. Disgraceful.');
   g.flags.knowsSecret = true;
   await pieceFound(g, 'gotInstructions');
+}
+
+/** Every ghost in the queue has a reason to be there. None of them good. */
+async function talkQueue(g: Game) {
+  for (;;) {
+    const pick = await g.choose(['The ghost at the back', 'The ghost in the middle', 'The ghost at the front', 'Leave them to it']);
+    if (pick === 0) {
+      await g.sayAs(QUEUER, "I'm here to complain about the queue.");
+      await g.say('How long have you been waiting?');
+      await g.sayAs(QUEUER, 'Since 1612. The complaint gets stronger every year. Like cheese.');
+    } else if (pick === 1) {
+      await g.sayAs(QUEUER, 'I came to register my own death. Then I died of old age in the queue.');
+      await g.sayAs(QUEUER, 'Now I need two forms. One each.');
+      await g.say('I know how you feel. Roughly the opposite way.');
+    } else if (pick === 2) {
+      await g.sayAs(QUEUER, "I've forgotten why I came. But I'm not giving up my place now. Not after four hundred years.");
+      await g.say('You could just take a ticket.');
+      await g.sayAs(QUEUER, 'And lose my place? Are you MAD?');
+    } else {
+      await g.say('"Shh. No pushing in." They know every face in this queue. A new face goes to the back.');
+      return;
+    }
+  }
 }

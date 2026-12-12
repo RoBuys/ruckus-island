@@ -3,24 +3,43 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const models = new Map<string, GLTF>();
+const loading = new Map<string, Promise<void>>();
 
-/** Loads every glTF model of public/models/ named in the list. */
-export async function loadModels(names: string[], onProgress: (done: number, total: number) => void) {
+/** Thrown when a scene asks for a model that hasn't arrived yet: wait for it, then build again. */
+export class ModelMissing extends Error {
+  constructor(readonly model: string) {
+    super(`Model not loaded yet: ${model}`);
+  }
+}
+
+/**
+ * Starts downloading every glTF model of public/models/ named in the list, all at once.
+ * Nothing waits here: use whenLoaded() for the ones needed now.
+ */
+export function startLoading(names: string[], onProgress: (done: number, total: number) => void) {
   const loader = new GLTFLoader();
   let done = 0;
-  await Promise.all(
-    names.map(async (name) => {
-      const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.gltf`);
-      models.set(name, gltf);
-      onProgress(++done, names.length);
-    }),
-  );
+  for (const name of names) {
+    if (loading.has(name)) continue;
+    loading.set(
+      name,
+      loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.gltf`).then((gltf) => {
+        models.set(name, gltf);
+        onProgress(++done, names.length);
+      }),
+    );
+  }
+}
+
+/** Resolves once these models are ready. */
+export async function whenLoaded(...names: string[]) {
+  await Promise.all(names.map((n) => loading.get(n) ?? Promise.reject(new Error(`Model never requested: ${n}`))));
 }
 
 /** A fresh copy of a model, with shadows on. Skinned models get their own skeleton. */
 export function instance(name: string): THREE.Object3D {
   const gltf = models.get(name);
-  if (!gltf) throw new Error(`Model not loaded: ${name}`);
+  if (!gltf) throw new ModelMissing(name);
   const obj = cloneSkinned(gltf.scene);
   obj.traverse((c) => {
     const mesh = c as THREE.Mesh;

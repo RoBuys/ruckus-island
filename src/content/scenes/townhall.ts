@@ -258,6 +258,18 @@ async function talkUrsula(g: Game) {
       when: (g) => !!g.flags.actFourDone && !g.flags.knowsArchive,
       run: (g) => g.sayAs(URSULA, 'Show me something about Smarm. Anything personal. Family is always the key, dear.'),
     },
+    {
+      text: 'Smarm has flyers on every island. He wants the whole archipelago!',
+      when: (g) => !!g.flags.smarmPlanSeen,
+      once: true,
+      run: async (g) => {
+        await g.sayAs(URSULA, "Under 'Smug', sub-file 'Greedy', sub-sub-file 'Thorough'. Yes, dear. I know.");
+        await g.sayAs(URSULA, "But islands can't be sold. Not without a stamp on the deed. The Great Stamp, to be exact.");
+        await g.say("So that's why he wants it. With the Stamp, he can make anything official.");
+        await g.sayAs(URSULA, "Anything. Including you, dead. And everyone else, his tenants. One week a year, for ever.");
+        g.flags.knowsSmarmPlan = true;
+      },
+    },
     chinOption('ursula', URSULA, "I filed your chin under 'Optimistic'. I'd make it smaller, dear. Or file it under 'Hubris'."),
     {
       text: 'Goodbye, Aunt Ursula.',

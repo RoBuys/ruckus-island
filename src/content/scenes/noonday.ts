@@ -3,6 +3,7 @@ import { signTexture } from '../../engine/assets';
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { ALDO, CREPE, CREPE_CHAR, VILLAGER, VILLAGER_CHAR } from '../characters';
+import { flyerHotspot, flyerPost, sundial } from '../lore';
 import { chinOption } from '../quests';
 import { boatHotspot, crumb, crumbSpot, hut, island, ISLAND_CAMERA, ISLAND_WALK, NOON, pieceFound } from '../sets';
 
@@ -61,6 +62,8 @@ export const noonday: Scene = {
     }
 
     crumb(rt, 'crumbN1', [-3.2, 0, 3.2]);
+    flyerPost(rt, [7.6, 0, 3.0]);
+    sundial(rt, [-5.8, 0, 0.8]);
     crumb(rt, 'crumbN2', [4.8, 0, 2.2]);
   },
 
@@ -189,7 +192,18 @@ export const noonday: Scene = {
         talk: (g) =>
           g.flags.noonAwake
             ? g.sayAs(VILLAGER, "Eleven years of noon! Now I've got to do the afternoon! I don't even know how afternoons go!")
-            : g.say('"Zzz..." He waves me away in his sleep. Impressive.'),
+            : sleepTalk(g),
+      },
+    },
+    flyerHotspot('noonday', [7.6, 0, 3.0]),
+    {
+      id: 'sundial',
+      name: 'sundial',
+      box: { center: [-5.8, 0.6, 0.8], size: [1.1, 1.2, 1.1] },
+      walkTo: { x: -5.0, z: 1.8 },
+      verbs: {
+        look: (g) => g.say("A sundial. The shadow points straight down. It's been noon so long the sundial has given up and become a table."),
+        use: (g) => g.say("I'd adjust it, but it's not the sundial that's wrong. It's everybody else."),
       },
     },
     boatHotspot(),
@@ -197,6 +211,23 @@ export const noonday: Scene = {
     crumbSpot('crumbN2', [4.8, 0, 2.2]),
   ],
 };
+
+const DREAMS = [
+  '"Zzz... no, Mr Smarm, I don\'t want a lunch break that lasts forever... zzz... where do I sign..."',
+  '"Zzz... the gong goes BONG at noon... and then it\'s noon... again... zzz..."',
+  '"Zzz... five more minutes, Mum... eleven more years... zzz..."',
+  '"Zzz... who ordered the crêpes... I ordered the crêpes... in 2014..."',
+];
+
+/** The islanders talk in their sleep: a different dream each time. */
+async function sleepTalk(g: Game) {
+  const n = g.count('dream:') % DREAMS.length;
+  g.flags[`dream:${n}`] = true;
+  if (n === DREAMS.length - 1) for (let i = 0; i < DREAMS.length; i++) delete g.flags[`dream:${i}`];
+  await g.say(DREAMS[n]);
+  if (!g.flags.heardDreams) await g.say('He talks in his sleep. Like everyone on this island, probably. For eleven years.');
+  g.flags.heardDreams = true;
+}
 
 async function talkCrepe(g: Game) {
   await g.dialogue('crepe', [
@@ -210,6 +241,16 @@ async function talkCrepe(g: Game) {
         await g.sayAs(CREPE, '"Take it, you could use a life."');
         await g.say("Ooh. I'm keeping that one for Smarm.");
         g.flags.cb2 = true;
+      },
+    },
+    {
+      text: 'How did the eternal noon start?',
+      once: true,
+      run: async (g) => {
+        await g.sayAs(CREPE, 'A nice man in a cream suit sold us an Eternal Lunch Break. First month free.');
+        await g.sayAs(CREPE, 'Everyone lay down for a nap at noon. Then he took the bell-ringer to "a seminar". Nobody rang one o\'clock.');
+        await g.say('And nobody woke up to cancel the subscription.');
+        await g.sayAs(CREPE, "Except me. I'm a crêpe maker. We don't sleep. We flip.");
       },
     },
     {

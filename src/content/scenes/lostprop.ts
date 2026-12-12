@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Scene } from '../../engine/types';
 import { LOSTCLERK, LOSTCLERK_CHAR } from '../characters';
+import type { Game } from '../../engine/game';
+import { flyerHotspot, flyerPost, lectern, LOST_REGISTER } from '../lore';
 import { boatHotspot, crumb, crumbSpot, DAY, hut, island, ISLAND_CAMERA, ISLAND_WALK, pieceFound } from '../sets';
 
 /** Lost Property Atoll: everything anyone ever lost, including the oath of the Great Stamp (on an odd sock). */
@@ -45,6 +47,8 @@ export const lostprop: Scene = {
     rt.sign(['Lost 1962'], 0.5, [-4.1, 1.42, -3.45], { bg: '#f4efe0', fg: '#2a1a10' });
 
     crumb(rt, 'crumbL1', [-1.8, 0, 3.2]);
+    flyerPost(rt, [7.6, 0, 3.0]);
+    lectern(rt, [-6.0, 0, 0.4]);
     crumb(rt, 'crumbL2', [3.2, 0, 1.4]);
   },
 
@@ -151,8 +155,29 @@ export const lostprop: Scene = {
         },
       },
     },
+    flyerHotspot('lostprop', [7.6, 0, 3.0]),
+    {
+      id: 'register',
+      name: 'register of lost things',
+      box: { center: [-6.0, 0.8, 0.4], size: [0.9, 1.4, 0.8] },
+      walkTo: { x: -5.6, z: 1.6 },
+      verbs: {
+        look: (g) => g.say('The register of lost things. Thousands of pages. Every one of them sad, in a very orderly way.'),
+        open: (g) => readRegister(g),
+        pickup: (g) => g.sayAs(LOSTCLERK, "The register stays on its stand. If it got lost, where would we write it down?"),
+      },
+    },
     boatHotspot(),
     crumbSpot('crumbL1', [-1.8, 0, 3.2]),
     crumbSpot('crumbL2', [3.2, 0, 1.4]),
   ],
 };
+
+async function readRegister(g: Game) {
+  const read = await g.readDocument('Register of lost things', LOST_REGISTER);
+  if (read && !g.flags.readRegister) {
+    g.flags.readRegister = true;
+    await g.say("My honeymoon's in here. 'Slightly used'. I won't tell Ysaline.");
+    await g.sayAs(LOSTCLERK, "And Mr Smarm's conscience. Nobody's ever come for it. I dust it on Sundays.");
+  }
+}

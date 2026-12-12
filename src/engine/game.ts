@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Actor } from './actor';
-import { loadModels } from './assets';
+import { ModelMissing, startLoading, whenLoaded } from './assets';
 import { Menu } from './menu';
 import { SaveStore, savedPoint, type SaveData } from './saves';
 import { clampToPolygon } from './geometry';
@@ -130,8 +130,11 @@ export class Game {
 
   async start() {
     this.world = new World(this.ui.viewport);
-    await loadModels(this.config.models, (done, total) => this.ui.setLoading(done / total));
+    // Download everything at once, but only wait for what the first scene needs
+    startLoading(this.config.models, (done, total) => this.ui.setLoading(done / total));
+    await whenLoaded(this.config.heroes[this.state.hero!].model);
     this.hero = this.heroActor(this.state.hero!);
+    await this.prepareScene(this.state.scene);
 
     const startAt = { x: this.state.x, z: this.state.z };
     this.enterScene(this.state.scene, startAt);
@@ -231,7 +234,9 @@ export class Game {
     this.hero.stop();
     this.hero.root.removeFromParent();
     this.state.hero ??= Object.keys(this.config.heroes)[0];
+    await whenLoaded(this.config.heroes[this.state.hero].model);
     this.hero = this.heroActor(this.state.hero);
+    await this.prepareScene(this.state.scene);
     this.enterScene(this.state.scene, savedPoint(this.state));
     this.hero.setHeading(this.state.heading, true);
     this.save();
@@ -319,7 +324,7 @@ export class Game {
     const p = this.hero.position;
     this.placeHero(this.heroId, this.state.scene, p, this.hero.getHeading());
     this.ui.setFade(1, 300);
-    await this.wait(0.31);
+    await Promise.all([this.wait(0.31), whenLoaded(this.config.heroes[next].model), this.prepareScene(where.scene)]);
     this.hero.stop();
     this.hero.root.removeFromParent();
     this.state.hero = next;
@@ -402,7 +407,7 @@ export class Game {
     if (!this.scenes.has(sceneId)) throw new Error(`Unknown scene ${sceneId}`);
     this.ui.setFade(1, 350);
     this.audio.sfx('whoosh');
-    await this.wait(0.36);
+    await Promise.all([this.wait(0.36), this.prepareScene(sceneId)]);
     this.enterScene(sceneId, at, faceTo);
     this.save();
     this.ui.setFade(0, 450);
@@ -438,6 +443,24 @@ export class Game {
   }
 
   // ───────────────────────── Scenes ─────────────────────────
+
+  /** Builds a scene's set ahead of time, waiting for any model that is still downloading. */
+  private async prepareScene(id: string) {
+    const def = this.scenes.get(id);
+    if (!def || this.runtimes.has(id)) return;
+    for (;;) {
+      try {
+        const rt = new SceneRuntime(def, this.world.renderer);
+        def.build(rt);
+        rt.buildProxies(def.hotspots);
+        this.runtimes.set(id, rt);
+        return;
+      } catch (e) {
+        if (!(e instanceof ModelMissing)) throw e;
+        await whenLoaded(e.model);
+      }
+    }
+  }
 
   private enterScene(id: string, at: Point, faceTo?: Point) {
     const def = this.scenes.get(id);

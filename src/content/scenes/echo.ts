@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { MONK_CHAR, MONKS } from '../characters';
+import { ECHO_RULES, flyerHotspot, flyerPost, lectern } from '../lore';
 import { boatHotspot, crumb, crumbSpot, DAY, island, ISLAND_CAMERA, ISLAND_WALK, pieceFound, recolor } from '../sets';
 
 const WORDS = ['jarOpen', 'jarDoor', 'jarNow'];
@@ -76,6 +77,8 @@ export const echo: Scene = {
     rt.tag('offerings', bowl);
 
     crumb(rt, 'crumbE1', [-2.0, 0, 3.4]);
+    flyerPost(rt, [-6.2, 0, 3.0]);
+    lectern(rt, [-5.4, 0, -0.6], 0x8a5020);
     crumb(rt, 'crumbE2', [6.4, 0, 2.0]);
   },
 
@@ -128,10 +131,7 @@ export const echo: Scene = {
       walkTo: { x: 6.6, z: -1.2 },
       verbs: {
         look: (g) => (g.flags.monksShouted ? g.say('The cliff is still murmuring: ...open... door... now...') : g.say('A great hollow cliff. Everything said near it comes back. Like a bad debt.')),
-        talk: async (g) => {
-          await g.say('HELLO!');
-          await g.say('...hello... hello... that was rude... rude...');
-        },
+        talk: (g) => shoutAtCliff(g),
       },
       useWith: {
         jars: async (g) => {
@@ -200,6 +200,18 @@ export const echo: Scene = {
         },
       },
     },
+    flyerHotspot('echo', [-6.2, 0, 3.0]),
+    {
+      id: 'lectern',
+      name: 'rule book',
+      box: { center: [-5.4, 0.8, -0.6], size: [0.9, 1.4, 0.8] },
+      walkTo: { x: -5.0, z: 0.6 },
+      verbs: {
+        look: (g) => g.say('A lectern with a big book on it: the rules of the monks. It is open at "Rule 1".'),
+        open: (g) => g.readDocument('The Rule of the Order of the Echo', ECHO_RULES).then(() => undefined),
+        pickup: (g) => g.say('Stealing from monks? On an island where everything I say comes back to me? No.'),
+      },
+    },
     boatHotspot(),
     crumbSpot('crumbE1', [-2.0, 0, 3.4]),
     crumbSpot('crumbE2', [6.4, 0, 2.0]),
@@ -225,4 +237,20 @@ async function uncork(g: Game, word: string) {
   for (const w of WORDS) g.removeItem(w);
   g.flags.echoDoorOpen = true;
   await g.narrate('OPEN... DOOR... NOW... The stone door grinds upwards.');
+}
+
+/** The cliff answers back. Rudely. */
+async function shoutAtCliff(g: Game) {
+  const pick = await g.choose(['"HELLO!"', '"IS ANYONE THERE?"', '"I\'M ALIVE!"', 'Say nothing']);
+  if (pick === 0) {
+    await g.say('HELLO!');
+    await g.say('...hello... hello... yellow... jello... that was rude... rude...');
+  } else if (pick === 1) {
+    await g.say('IS ANYONE THERE?');
+    await g.say('...there... where... nowhere... mind your own business... business...');
+  } else if (pick === 2) {
+    await g.say("I'M ALIVE!");
+    await g.say('...alive... a live... a lie... a lie... a lie...');
+    await g.say('Even the cliff has doubts.');
+  }
 }

@@ -32,7 +32,9 @@ The complete adventure is playable, from the Prologue to the epilogue, in 18 sce
 | Act VI | The ceremony | A duel of compliments, a contract nobody reads, and one Stamp to set things right. |
 
 Side quests: seven dishes for the constable, five opinions on the statue's chin, and
-30 rare crumbs for Gustave the crab, who notarises a second ending.
+30 rare crumbs for Gustave the crab, who notarises a second ending. On the five islands of
+Act II, Smarm's flyers, a bottle of rejected poems, sleep-talking islanders, a queue of ghosts
+and a register of lost things tell more of the story, for those who look.
 
 It is a compact version of the design doc: shorter than the 12–15 hours it plans, with fewer dialogue branches.
 
@@ -62,6 +64,10 @@ Then open the URL Vite prints (http://localhost:5173 by default).
 
 `npm run build` type-checks and produces a static site in `dist/`, ready for itch.io,
 GitHub Pages or Vercel.
+
+Loading: the game starts as soon as the models of the first scene have arrived; the others keep
+downloading in the background, and a scene that needs one still on its way waits for it.
+Three.js is built into a file of its own, so it stays in the browser's cache across game updates.
 
 ## Controls
 
@@ -115,6 +121,7 @@ src/
     self.ts        clicking on your own character
     sets.ts        shared sets: sea and sky moods, islands, jetty, crabs, crumbs
     quests.ts      side quests and the insult duel's lines
+    lore.ts        optional story on the islands: Smarm's flyers, things to read
     sound.ts       music themes, character voices, each scene's sound
     props.ts       objects built from shapes (goat, parasol, chairs, lamps)
     scenes/        one file per scene: set, camera, hotspots, puzzles, dialogues
