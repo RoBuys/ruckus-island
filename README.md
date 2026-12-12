@@ -1,11 +1,20 @@
 # Escape from Ruckus Island
 
-A comic point-and-click adventure that runs in the browser.
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-e8c46a)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Platform: web browser](https://img.shields.io/badge/platform-web%20browser-4285F4?logo=googlechrome&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Language: English](https://img.shields.io/badge/language-English-blue)
+![Models: CC0](https://img.shields.io/badge/3D%20models-CC0%20Quaternius-2ea44f)
+
+A comic 3D point-and-click adventure that runs in the browser.
 
 Captain Barnaby Shortrope comes home from his honeymoon to find he is officially dead,
 his house sold as a timeshare, and the whole island next on the list.
 
-## Status: prototype v0.1
+## Status: prototype v0.2 (3D)
 
 Playable: **Prologue + Act I** ("proving you're alive"), four scenes:
 
@@ -50,26 +59,45 @@ GitHub Pages or Vercel.
 
 ## How it's built
 
-TypeScript + Vite, no game engine: a 320x200 canvas scaled 3x, with all graphics drawn in code
-for now (no image assets yet).
+TypeScript + Vite + [Three.js](https://threejs.org). Full 3D scenes seen through fixed,
+gently panning cameras, in the tradition of classic adventure games:
+
+- animated, skinned characters (idle, walk, gestures) and props from Quaternius's CC0 Pirate Kit;
+- physical sky with clouds, image-based lighting, soft shadows, animated water, flickering lamps,
+  fire and dust particles;
+- post-processing: hover outline, bloom, colour grading and vignette;
+- an HTML interface on top: verbs, inventory, dialogue choices, floating speech.
 
 ```
 src/
-  engine/          generic point-and-click engine
-    game.ts        loop, input, verbs/inventory UI, walking, speech, dialogues, save
+  engine/          generic 3D point-and-click engine
+    game.ts        loop, input, verbs and inventory, speech, dialogues, save
+    world.ts       renderer, camera and post-processing
+    runtime.ts     one scene's 3D set: builders for models, lights, particles, sky; click areas
+    actor.ts       animated characters: walking, turning, gestures
+    assets.ts      model loading and procedural textures (planks, cobbles, tiles, signs)
+    water.ts       sea shader
+    ui.ts          HTML interface
     types.ts       Scene, Hotspot, Item, DialogueOption
-    draw.ts        pixel drawing helpers and the generic character sprite
-    geometry.ts    walk areas (convex polygons)
+    geometry.ts    walk areas (convex polygons on the ground)
   content/         the game itself
-    characters.ts  looks and speech colours
-    items.ts       inventory items
-    scenes/        one file per scene: background, hotspots, puzzles, dialogues
+    characters.ts  which model plays whom, speech colours
+    items.ts       inventory items and their icons
+    props.ts       objects built from shapes (goat, parasol, chairs, lamps)
+    scenes/        one file per scene: set, camera, hotspots, puzzles, dialogues
+public/models/     glTF models (CC0)
 ```
 
 Adding a scene: create `src/content/scenes/<name>.ts` exporting a `Scene`, add it to `src/main.ts`,
 and link it with a hotspot that has `exitTo`.
 
 In dev mode the game object is available in the browser console as `window.game`
-(for example `game.goto('tavern', {x: 120, y: 126})`).
+(for example `game.goto('tavern', {x: 0, z: 1})`). Ground positions are in metres.
 
 The full story (Acts I to VI) is in the "Escape from Ruckus Island" design doc.
+
+## Credits and licence
+
+Code: [MIT](LICENSE).
+3D models: [Pirate Kit](https://quaternius.com/packs/piratekit.html) by Quaternius,
+[CC0](public/models/LICENSE.md).

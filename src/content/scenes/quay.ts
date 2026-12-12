@@ -1,125 +1,190 @@
-import { drawPerson, rect } from '../../engine/draw';
+import * as THREE from 'three';
+import { Actor } from '../../engine/actor';
+import { planksTexture } from '../../engine/assets';
 import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
-import { GAFFER, GAFFER_LOOK, GOAT, YSALINE, YSALINE_LOOK, drawNpc } from '../characters';
+import { createWater } from '../../engine/water';
+import { GAFFER, GAFFER_CHAR, GOAT, STATUE_CHAR, YSALINE, YSALINE_CHAR } from '../characters';
+import { animateGoat, lampPost, makeGoat, makeParasol } from '../props';
 
-/** Port Ruckus quay: the prologue and the start of Act I. */
+const DOCK_FRONT = 5.2;
+const DOCK_BACK = -2.4;
+
+/** Port Ruckus quay at sunset: the prologue and the start of Act I. */
 export const quay: Scene = {
   id: 'quay',
+  camera: { position: [0, 3.4, 12.5], target: [0, 1.3, 0], fov: 38, follow: 0.35 },
   walkArea: [
-    { x: 4, y: 100 },
-    { x: 316, y: 100 },
-    { x: 319, y: 138 },
-    { x: 1, y: 138 },
+    { x: -10, z: 0.2 },
+    { x: 10.6, z: 0.2 },
+    { x: 10.6, z: 4.4 },
+    { x: -10, z: 4.4 },
   ],
-  depthScale: [0.85, 1],
 
-  drawBackground(ctx, g) {
-    const sky = ctx.createLinearGradient(0, 0, 0, 60);
-    sky.addColorStop(0, '#2b1d4a');
-    sky.addColorStop(0.7, '#d9694a');
-    sky.addColorStop(1, '#f6b26b');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 320, 60);
-    ctx.fillStyle = '#ffd27a';
-    ctx.beginPath();
-    ctx.arc(272, 52, 13, 0, Math.PI * 2);
-    ctx.fill();
-    // Distant island
-    ctx.fillStyle = '#3a2a5a';
-    ctx.beginPath();
-    ctx.moveTo(170, 60);
-    ctx.lineTo(195, 50);
-    ctx.lineTo(215, 54);
-    ctx.lineTo(240, 47);
-    ctx.lineTo(262, 60);
-    ctx.fill();
-    // Sea with drifting glints
-    rect(ctx, '#1f4f78', 0, 58, 320, 40);
-    for (let i = 0; i < 7; i++) {
-      const y = 62 + i * 5;
-      const off = (g.time * (6 + i) + i * 37) % 60;
-      for (let x = -60; x < 320; x += 60) rect(ctx, '#3f7fae', x + off, y, 14, 1);
+  build(rt) {
+    const sunDir = rt.outdoor({
+      sunElevation: 7,
+      sunAzimuth: 152,
+      sunColor: 0xffb070,
+      sunIntensity: 3.2,
+      hemiSky: 0x9fb8ff,
+      hemiGround: 0x6a4020,
+      fog: 0xd9906a,
+      fogDensity: 0.006,
+      exposure: 0.55,
+      turbidity: 7,
+      rayleigh: 2.8,
+      clouds: 0.4,
+      shadowBox: [-14, 14, -10, 8],
+    });
+
+    // Sea
+    const water = createWater({ size: 900, deep: 0x123a5c, shallow: 0x2f7a9a, sky: 0xf0a070, sunColor: 0xffc080, sunDirection: sunDir });
+    water.mesh.position.set(0, -0.9, -200);
+    rt.add(water.mesh);
+    rt.onUpdate((_, t) => water.update(t));
+
+    // Dock: planks on posts
+    const planks = new THREE.MeshStandardMaterial({ map: planksTexture('#8a5a32', [6, 2]), roughness: 0.85 });
+    rt.box([26, 0.3, DOCK_FRONT - DOCK_BACK], [0, -0.15, (DOCK_FRONT + DOCK_BACK) / 2], planks);
+    const post = rt.mat(0x4a2e18);
+    for (let x = -12.5; x <= 12.5; x += 2.5) {
+      rt.cylinder(0.16, 0.18, 2.4, [x, -0.8, DOCK_BACK + 0.1], post, { segments: 10 });
+      rt.cylinder(0.16, 0.18, 2.4, [x, -0.8, DOCK_FRONT - 0.1], post, { segments: 10 });
     }
-    rect(ctx, '#f6b26b', 262, 60, 20, 1);
-    rect(ctx, '#f6b26b', 266, 64, 12, 1);
-    // Dock
-    rect(ctx, '#7a5230', 0, 94, 320, 46);
-    for (let x = 0; x < 320; x += 9) rect(ctx, '#5e3d22', x, 94, 1, 46);
-    rect(ctx, '#4a2f18', 0, 94, 320, 2);
-    // Ship (the Second Wind)
-    rect(ctx, '#3b2412', 34, 4, 3, 72);
-    ctx.fillStyle = '#efe4c8';
-    ctx.beginPath();
-    ctx.moveTo(38, 10);
-    ctx.lineTo(70, 18);
-    ctx.lineTo(68, 52);
-    ctx.lineTo(38, 56);
-    ctx.fill();
-    rect(ctx, '#d8c8a0', 50, 28, 8, 7);
-    rect(ctx, '#b3262d', 37, 4, 10, 5);
-    ctx.fillStyle = '#5a3418';
-    ctx.beginPath();
-    ctx.moveTo(-6, 70);
-    ctx.lineTo(82, 70);
-    ctx.lineTo(70, 94);
-    ctx.lineTo(4, 94);
-    ctx.fill();
-    rect(ctx, '#3b2412', -6, 70, 88, 3);
-    rect(ctx, '#d4af37', 8, 78, 58, 1);
-    for (let x = 14; x < 64; x += 12) rect(ctx, '#1a1a1a', x, 82, 4, 4);
-    // Bollards
-    rect(ctx, '#3b3b3b', 28, 104, 5, 8);
-    rect(ctx, '#555', 27, 103, 7, 2);
+    // Bollards with a rope along the back edge
+    const iron = rt.mat(0x2a2624, { metalness: 0.5, roughness: 0.5 });
+    for (const x of [-7.5, -2.5, 4.5]) {
+      rt.cylinder(0.14, 0.18, 0.5, [x, 0.25, DOCK_BACK + 0.4], iron, { segments: 12 });
+      rt.cylinder(0.2, 0.2, 0.08, [x, 0.52, DOCK_BACK + 0.4], iron, { segments: 12 });
+    }
+
+    // Sand and palms where the dock meets the town
+    rt.box([12, 0.3, 14], [17.5, -0.2, 1], rt.mat(0xd8b884, { roughness: 1 }));
+    rt.model('Environment_PalmTree_1', [12.6, 0, -1.4], { rotY: 0.6, scale: 1.4 });
+    rt.model('Environment_PalmTree_2', [14.5, 0, 2.5], { rotY: 2.1, scale: 1.2 });
+    rt.model('Environment_Rock_2', [12, 0, 4.2], { rotY: 1, scale: 1.2 });
+
+    // The Second Wind, rocking at her mooring
+    const ship = rt.model('Ship_Large', [-9.5, -1.1, -7.5], { rotY: Math.PI / 2 + 0.25, scale: 0.85, tag: 'ship' });
+    rt.onUpdate((_, t) => {
+      ship.rotation.z = Math.sin(t * 0.7) * 0.025;
+      ship.position.y = -1.1 + Math.sin(t * 0.9) * 0.06;
+    });
+
+    // A distant island on the horizon
+    const island = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), rt.mat(0x3a5a3a, { flatShading: true }));
+    island.scale.set(60, 12, 30);
+    island.position.set(70, -6, -260);
+    rt.add(island);
+    for (const [x, s] of [[60, 6], [78, 5], [70, 7]]) rt.model('Environment_PalmTree_1', [x, 4, -250], { scale: s, rotY: x });
+
+    // Props
+    rt.model('Prop_Cannon', [8.8, 0, -1.2], { rotY: Math.PI * 0.85 });
+    for (const [x, z, r] of [[-8.4, -1.4, 0], [-7.7, -1.8, 1], [-8.0, -0.8, 2.2]]) rt.model('Prop_Barrel', [x, 0, z], { rotY: r });
+    rt.model('Prop_Barrel', [-7.9, 0.62, -1.35], { rotY: 0.4 });
+    rt.model('Prop_Bucket_Fishes', [2.2, 0, -1.6], { rotY: -0.4 });
+    rt.model('Prop_Anchor', [-3.8, 0, -1.6], { rotY: 0.3 });
+    rt.model('Prop_Chest_Closed', [9.6, 0, 1.6], { rotY: -1.2 });
+    lampPost(rt, [-4.5, 0, -1.9]);
+    lampPost(rt, [5.5, 0, -1.9]);
+
+    // Memorial statue on its pedestal
+    const statueGroup = new THREE.Group();
+    const stone = rt.mat(0x9a968e, { roughness: 0.95 });
+    rt.box([1.6, 1.1, 1.6], [0, 0.55, 0], stone, { parent: statueGroup });
+    rt.box([1.9, 0.18, 1.9], [0, 1.15, 0], stone, { parent: statueGroup });
+    const plaque = rt.box([0.9, 0.4, 0.04], [0, 0.6, 0.81], rt.mat(0xb08a3a, { metalness: 0.8, roughness: 0.35 }));
+    statueGroup.add(plaque);
+    const statue = new Actor('statueFigure', STATUE_CHAR);
+    statue.root.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).material = new THREE.MeshStandardMaterial({ color: 0xb6b2a8, roughness: 0.9 });
+    });
+    statue.root.position.y = 1.24;
+    statue.pose('Sword', 0.45);
+    statueGroup.add(statue.root);
+    statueGroup.position.set(0.4, 0, -1.1);
+    rt.add(statueGroup);
+    rt.tag('statue', statueGroup);
+
+    // Flattened mailbox
+    const mailbox = new THREE.Group();
+    rt.box([0.55, 0.12, 0.8], [0, 0.06, 0], rt.mat(0x2c4a8a, { metalness: 0.4, roughness: 0.5 }), { parent: mailbox });
+    rt.box([0.04, 0.35, 0.12], [0.3, 0.18, 0.2], rt.mat(0xc0392b), { parent: mailbox }).rotation.z = -0.4;
+    rt.cylinder(0.04, 0.04, 0.25, [0, 0.13, -0.5], rt.mat(0x4a2e18), { parent: mailbox }).rotation.x = 1.3;
+    mailbox.position.set(-2.2, 0, 0.6);
+    mailbox.rotation.y = 0.3;
+    rt.add(mailbox);
+    rt.tag('mailbox', mailbox);
+
+    // Parasol and brochure stand
+    rt.tag('parasol', rt.add(makeParasol(rt, [3.6, 0, -1.0])));
+    const stand = new THREE.Group();
+    rt.box([0.7, 0.9, 0.4], [0, 0.45, 0], new THREE.MeshStandardMaterial({ map: planksTexture('#6a4426', [1, 1], 4) }), { parent: stand });
+    for (const x of [-0.18, 0.18]) {
+      rt.box([0.24, 0.32, 0.04], [x, 1.02, 0.05], rt.mat(0x3a8fd0), { parent: stand }).rotation.x = -0.25;
+    }
+    stand.position.set(4.6, 0, -0.6);
+    stand.rotation.y = -0.35;
+    rt.add(stand);
+    rt.tag('stand', stand);
+
+    // The goat, tied to a bollard
+    const goat = makeGoat();
+    goat.position.set(-6.2, 0, 0.4);
+    goat.rotation.y = 0.5;
+    rt.add(goat);
+    rt.tag('goat', goat);
+    const rope = rt.cylinder(0.015, 0.015, 1.4, [-6.9, 0.45, -0.3], rt.mat(0xc8b080), { segments: 4 });
+    rope.rotation.set(0.9, 0, 0.9);
+    rt.onUpdate((_, t) => animateGoat(goat, t));
+
+    // Old Gaffer on his barrel, spyglass in hand
+    rt.model('Prop_Barrel', [7.2, 0, -0.2], { rotY: 0.3 });
+    const gaffer = rt.actor('sailor', GAFFER_CHAR, { x: 7.2, z: 0.05 }, { x: 0, z: 6 });
+    gaffer.root.position.y = 0.42;
+    gaffer.pose('Duck', 0.5);
+    const spyglass = rt.cylinder(0.02, 0.03, 0.28, [7.45, 0.95, 0.35], rt.mat(0xb08a3a, { metalness: 0.6, roughness: 0.45 }), { segments: 10 });
+    spyglass.rotation.set(0.3, 0, 1.2);
+    rt.tag('spyglassProp', spyglass);
+
+    // Ysaline (only during the prologue)
+    rt.actor('ysaline', YSALINE_CHAR, { x: -1.2, z: 2.6 }, { x: -3, z: 2.6 });
   },
 
-  drawForeground(ctx) {
-    // Front edge of the dock
-    rect(ctx, '#4a2f18', 0, 137, 320, 3);
+  update(g, rt) {
+    const goat = rt.get('goat');
+    goat?.getObjectByName('brochure')?.traverse((c) => (c.visible = !g.flags.goatFed));
+    const spyglass = rt.get('spyglassProp');
+    if (spyglass) spyglass.visible = !g.flags.sailorFixed;
   },
 
   hotspots: [
     {
       id: 'ship',
       name: 'the Second Wind',
-      rect: { x: 0, y: 4, w: 80, h: 90 },
-      walkTo: { x: 60, y: 104 },
-      face: 'left',
+      walkTo: { x: -8.5, z: 0.6 },
       verbs: {
         look: (g) => g.say('My ship, the Second Wind. She survived the cannonball better than my mailbox did.'),
-        open: (g) => g.say("Not now. I have an island to get back first. Mine, specifically."),
+        open: (g) => g.say('Not now. I have an island to get back first. Mine, specifically.'),
         use: (g) => g.say("I'm not leaving. They've only just declared me dead; I want to know why."),
       },
     },
     {
       id: 'sea',
       name: 'sea',
-      rect: { x: 80, y: 58, w: 240, h: 36 },
+      box: { center: [6, -0.6, -20], size: [80, 1, 30] },
+      walkTo: { x: 1, z: 0.4 },
       verbs: {
-        look: (g) => g.say('The sea. Smarm hasn\'t sold it yet. Give him time.'),
+        look: (g) => g.say("The sea. Smarm hasn't sold it yet. Give him time."),
         pickup: (g) => g.say('It keeps slipping through my fingers.'),
       },
     },
     {
       id: 'statue',
       name: 'memorial statue',
-      rect: { x: 138, y: 38, w: 26, h: 62 },
-      walkTo: { x: 151, y: 106 },
-      face: 'right',
-      draw: (ctx, g) => {
-        rect(ctx, '#77777f', 138, 80, 26, 20);
-        rect(ctx, '#8a8a92', 136, 78, 30, 3);
-        rect(ctx, '#4a3a20', 144, 86, 14, 7);
-        drawPerson(
-          ctx,
-          151,
-          78,
-          1.15,
-          { skin: '#a0a0a8', coat: '#90909a', pants: '#80808a', beard: '#a8a8b0', hat: 'tricorn', hatColor: '#8a8a92' },
-          { facing: 'right', walk: null, talking: false, time: g.time },
-        );
-        rect(ctx, '#b0b0b8', 151, 47, 9, 7); // the chin, much improved
-      },
+      walkTo: { x: 0.6, z: 1.2 },
+      faceTo: { x: 0.4, z: -1.1 },
       verbs: {
         look: async (g) => {
           await g.say('A memorial statue of me. Great likeness. Except the chin. The chin is much improved.');
@@ -134,14 +199,7 @@ export const quay: Scene = {
     {
       id: 'mailbox',
       name: 'mailbox',
-      rect: { x: 110, y: 96, w: 18, h: 9 },
-      walkTo: { x: 119, y: 110 },
-      draw: (ctx) => {
-        rect(ctx, '#2c3e70', 110, 101, 18, 3);
-        rect(ctx, '#1e2a50', 112, 99, 14, 2);
-        rect(ctx, '#5e3d22', 117, 103, 3, 2);
-        rect(ctx, '#c0392b', 125, 96, 1, 5);
-      },
+      walkTo: { x: -2.0, z: 1.6 },
       verbs: {
         look: (g) => g.say('My mailbox. Well. My mail-pancake.'),
         open: async (g) => {
@@ -155,44 +213,23 @@ export const quay: Scene = {
     {
       id: 'parasol',
       name: 'advertising parasol',
-      rect: { x: 188, y: 50, w: 36, h: 30 },
-      walkTo: { x: 205, y: 108 },
-      depth: 100,
-      draw: (ctx) => {
-        rect(ctx, '#ddd', 205, 56, 1, 44);
-        for (let i = 0; i < 6; i++) rect(ctx, i % 2 ? '#3a8fd0' : '#f4f0e0', 189 + i * 6, 58, 6, 5);
-        ctx.fillStyle = '#3a8fd0';
-        ctx.beginPath();
-        ctx.moveTo(189, 58);
-        ctx.lineTo(205, 50);
-        ctx.lineTo(225, 58);
-        ctx.fill();
-        rect(ctx, '#2a6fa0', 214, 57, 4, 2); // the dent
-      },
+      walkTo: { x: 3.4, z: 0.8 },
       verbs: {
         look: (g) =>
           g.say("'Ruckus Waves Residence. Live forever, pay forever.' There's a cannonball-shaped dent in it. My work."),
         pickup: (g) => g.say("It's bolted down. Smarm bolts everything down. Except the truth."),
-        use: (g) => g.say("One cannonball per day is my limit."),
+        use: (g) => g.say('One cannonball per day is my limit.'),
       },
     },
     {
       id: 'stand',
       name: 'brochure stand',
-      rect: { x: 196, y: 82, w: 18, h: 18 },
-      walkTo: { x: 205, y: 108 },
-      draw: (ctx) => {
-        rect(ctx, '#5e3d22', 197, 86, 16, 14);
-        rect(ctx, '#f4f0e0', 199, 82, 5, 6);
-        rect(ctx, '#3a8fd0', 199, 82, 5, 2);
-        rect(ctx, '#f4f0e0', 206, 82, 5, 6);
-        rect(ctx, '#3a8fd0', 206, 82, 5, 2);
-      },
+      walkTo: { x: 4.5, z: 0.7 },
       verbs: {
         look: (g) => g.say('A stand full of timeshare brochures. Help yourself, says the sign. Help, says my wallet.'),
         pickup: async (g) => {
           if (g.has('brochure')) {
-            await g.say("One is enough. One is already too many.");
+            await g.say('One is enough. One is already too many.');
             return;
           }
           g.addItem('brochure');
@@ -203,21 +240,8 @@ export const quay: Scene = {
     {
       id: 'goat',
       name: 'goat',
-      rect: { x: 34, y: 98, w: 24, h: 16 },
-      walkTo: { x: 66, y: 116 },
-      face: 'left',
+      walkTo: { x: -5.1, z: 1.4 },
       visible: (g) => !g.has('goat') && !g.flags.goatParked,
-      draw: (ctx, g) => {
-        const chew = Math.floor(g.time * 3) % 2;
-        rect(ctx, '#999', 33, 107, 6, 1); // rope to the bollard
-        rect(ctx, '#e8e4dc', 40, 103, 14, 7);
-        rect(ctx, '#e8e4dc', 36, 99 + chew, 6, 6);
-        rect(ctx, '#777', 38, 97 + chew, 1, 3);
-        rect(ctx, '#111', 37, 101 + chew, 1, 1);
-        rect(ctx, '#555', 41, 110, 2, 4);
-        rect(ctx, '#555', 50, 110, 2, 4);
-        if (!g.flags.goatFed) rect(ctx, '#3a8fd0', 34, 104 + chew, 3, 2);
-      },
       verbs: {
         look: (g) =>
           g.flags.goatFed
@@ -252,35 +276,11 @@ export const quay: Scene = {
     {
       id: 'sailor',
       name: 'old sailor',
-      rect: { x: 236, y: 70, w: 26, h: 34 },
-      walkTo: { x: 226, y: 114 },
-      face: 'right',
-      draw: (ctx, g) => {
-        // Bollard he sits on
-        rect(ctx, '#3b3b3b', 244, 94, 10, 10);
-        rect(ctx, '#555', 243, 93, 12, 2);
-        // Seated old Gaffer: torso and head from the generic person, legs drawn by hand
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(230, 60, 40, 34);
-        ctx.clip();
-        drawNpc(ctx, g, GAFFER, GAFFER_LOOK, 249, 104, 'left');
-        ctx.restore();
-        rect(ctx, '#5a4a3a', 240, 90, 10, 4);
-        rect(ctx, '#5a4a3a', 240, 94, 3, 8);
-        rect(ctx, '#2a1a10', 239, 101, 5, 2);
-        const leg = g.flags.sailorFixed ? '#8a5a2a' : '#a07850';
-        rect(ctx, leg, 246, 94, 2, 9);
-        if (!g.flags.sailorFixed) {
-          rect(ctx, '#3a2a1e', 246, 96, 1, 1);
-          rect(ctx, '#3a2a1e', 247, 99, 1, 1);
-          rect(ctx, '#d4af37', 236, 80, 8, 2); // spyglass in his hand
-        }
-      },
+      walkTo: { x: 5.6, z: 1.7 },
       verbs: {
         look: (g) =>
           g.flags.sailorFixed
-            ? g.say('Old Gaffer, proudly standing on an oak chair leg. Well, sitting. But he could stand.')
+            ? g.say('Old Gaffer, proudly sitting on his new oak leg. He could stand now. He just prefers not to.')
             : g.say("An old sailor with a wooden leg and a lovely brass spyglass. The leg looks... hungry? No. Eaten."),
         talk: (g) =>
           g.dialogue('gaffer', [
@@ -297,7 +297,7 @@ export const quay: Scene = {
               text: 'What happened while I was away?',
               once: true,
               run: async (g) => {
-                await g.sayAs(GAFFER, "Fellow called Smarm. Teeth like a lighthouse. Bought the harbour, the houses, the gulls.");
+                await g.sayAs(GAFFER, 'Fellow called Smarm. Teeth like a lighthouse. Bought the harbour, the houses, the gulls.');
                 await g.sayAs(GAFFER, 'Then he waved your death certificate about. Stamped and everything.');
                 await g.sayAs(GAFFER, "Governor Ysaline's been 'temporarily retired'. By him.");
               },
@@ -312,11 +312,11 @@ export const quay: Scene = {
               },
             },
             {
-              text: 'How do I prove I\'m alive?',
+              text: "How do I prove I'm alive?",
               when: (g) => !!g.flags.sawStatue,
               once: true,
               run: async (g) => {
-                await g.sayAs(GAFFER, "Bureau of the Living and Similar, on the square. They know about these things.");
+                await g.sayAs(GAFFER, 'Bureau of the Living and Similar, on the square. They know about these things.');
                 await g.sayAs(GAFFER, "Bring a sandwich. The queue's been known to outlive people.");
               },
             },
@@ -329,26 +329,23 @@ export const quay: Scene = {
             },
           ]),
       },
-      useWith: {
-        chairleg: (g) => swapLeg(g),
-      },
-      giveWith: {
-        chairleg: (g) => swapLeg(g),
-      },
+      useWith: { chairleg: (g) => swapLeg(g) },
+      giveWith: { chairleg: (g) => swapLeg(g) },
     },
     {
       id: 'ysaline',
       name: 'Ysaline',
-      rect: { x: 120, y: 90, w: 16, h: 34 },
       visible: (g) => !g.flags.ysalineLeft,
-      draw: (ctx, g) => drawNpc(ctx, g, YSALINE, YSALINE_LOOK, 128, 124, 'left'),
+      verbs: {
+        look: (g) => g.say('My wife, Ysaline. Governor of Ruckus Island and the finest sword in the archipelago.'),
+      },
     },
     {
       id: 'toSquare',
       name: 'Town square',
-      rect: { x: 300, y: 70, w: 20, h: 70 },
-      walkTo: { x: 318, y: 120 },
-      exitTo: { scene: 'square', at: { x: 14, y: 122 }, facing: 'right' },
+      box: { center: [11.4, 1.5, 2.2], size: [1.6, 3, 5] },
+      walkTo: { x: 10.6, z: 2.4 },
+      exitTo: { scene: 'square', at: { x: -10.4, z: 2.2 }, faceTo: { x: 0, z: 2.2 } },
     },
   ],
 
@@ -361,10 +358,14 @@ export const quay: Scene = {
     await g.sayAs(YSALINE, 'Nice shot, darling. Your mailbox will never recover.');
     await g.say('It had a good life.');
     await g.sayAs(YSALINE, "Something's wrong. Nobody has saluted me since we docked. I'm going to the governor's office.");
-    await g.sayAs(YSALINE, "Try not to get into trouble. Or killed.");
+    await g.sayAs(YSALINE, 'Try not to get into trouble. Or killed.');
+    const ysaline = g.actor('ysaline');
+    if (ysaline) {
+      await ysaline.moveTo({ x: 4, z: 3.6 });
+      await ysaline.moveTo({ x: 13, z: 3.4 });
+    }
     g.flags.ysalineLeft = true;
     g.flags.introDone = true;
-    await g.wait(0.4);
     await g.say("Killed? Me? I'm Barnaby Shortrope, terror of the seven seas!");
     await g.say('Hm. Was that statue there before?');
   },

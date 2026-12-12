@@ -1,94 +1,152 @@
-import { SMALL_FONT, outlinedText, rect } from '../../engine/draw';
+import * as THREE from 'three';
+import { cobbleTexture, planksTexture } from '../../engine/assets';
 import type { Game } from '../../engine/game';
+import type { SceneRuntime } from '../../engine/runtime';
 import type { Scene } from '../../engine/types';
-import { CONSTABLE, CONSTABLE_LOOK, GOAT, drawNpc } from '../characters';
+import { CONSTABLE, CONSTABLE_CHAR, PARKED_GOAT } from '../characters';
+import { animateGoat, lampPost, makeGoat } from '../props';
+
+/** Places a model with its base on the ground and its front face at z = front. Returns its bounds. */
+function placeBuilding(rt: SceneRuntime, name: string, x: number, front: number, scale = 1) {
+  const obj = rt.model(name, [0, 0, 0], { scale });
+  const box = new THREE.Box3().setFromObject(obj);
+  obj.position.set(x - (box.min.x + box.max.x) / 2, -box.min.y, front - box.max.z);
+  return new THREE.Box3().setFromObject(obj);
+}
+
+function door(rt: SceneRuntime, x: number, z: number, w: number, h: number, color: number) {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ map: planksTexture('#5a3a22', [1, 1], 7), color, roughness: 0.8 });
+  rt.box([w, h, 0.12], [0, h / 2, 0], wood, { parent: g });
+  rt.box([w + 0.25, 0.18, 0.2], [0, h + 0.09, 0], rt.mat(0x3a2414), { parent: g });
+  const knob = rt.cylinder(0.05, 0.05, 0.06, [w * 0.32, h * 0.48, 0.08], rt.mat(0xd4af37, { metalness: 0.9, roughness: 0.3 }), { parent: g });
+  knob.rotation.x = Math.PI / 2;
+  g.position.set(x, 0, z + 0.07);
+  rt.add(g);
+  return g;
+}
 
 /** Port Ruckus town square: the Bureau, the town hall and the Touchy Herring. */
 export const square: Scene = {
   id: 'square',
+  camera: { position: [0, 4.2, 14.5], target: [0, 2.6, -2], fov: 46, follow: 0.3 },
   walkArea: [
-    { x: 0, y: 104 },
-    { x: 320, y: 104 },
-    { x: 320, y: 138 },
-    { x: 0, y: 138 },
+    { x: -11, z: -1.2 },
+    { x: 11.5, z: -1.2 },
+    { x: 11.5, z: 4.6 },
+    { x: -11, z: 4.6 },
   ],
-  depthScale: [0.88, 1],
 
-  drawBackground(ctx, g) {
-    const sky = ctx.createLinearGradient(0, 0, 0, 70);
-    sky.addColorStop(0, '#3a2a6a');
-    sky.addColorStop(1, '#e08a5a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 320, 104);
+  build(rt) {
+    rt.outdoor({
+      sunElevation: 4,
+      sunAzimuth: 135,
+      sunColor: 0xff9a60,
+      sunIntensity: 3.2,
+      hemiSky: 0x8a90ff,
+      hemiGround: 0x5a3a2a,
+      fog: 0xb07a7a,
+      fogDensity: 0.008,
+      exposure: 0.75,
+      turbidity: 8,
+      rayleigh: 3.2,
+      clouds: 0.5,
+      shadowBox: [-16, 16, -10, 8],
+    });
 
-    // Bureau of the Living and Similar
-    rect(ctx, '#8c8478', 8, 26, 100, 78);
-    rect(ctx, '#6e665c', 4, 22, 108, 6);
-    for (const x of [18, 82]) {
-      rect(ctx, '#3a4a6a', x, 44, 14, 18);
-      rect(ctx, '#e8c070', x + 2, 46, 10, 14);
-      rect(ctx, '#6e665c', x + 6, 44, 2, 18);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(160, 90),
+      new THREE.MeshStandardMaterial({ map: cobbleTexture([40, 22]), color: 0xe8d8c0, roughness: 0.9 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.z = -20;
+    ground.receiveShadow = true;
+    rt.add(ground);
+
+    // Buildings along the back of the square
+    const front = -3.6;
+    const bureau = placeBuilding(rt, 'Environment_House2', -8.2, front, 1.05);
+    const hall = placeBuilding(rt, 'Environment_House3', 0, front - 0.4, 1.0);
+    const tavern = placeBuilding(rt, 'Environment_House1', 11.8, front, 0.95);
+
+    // Doors and signs, placed against each facade
+    rt.tag('bureauDoor', door(rt, -8.2, bureau.max.z, 1.2, 2.2, 0xffffff));
+    rt.sign(['BUREAU OF THE LIVING', '& SIMILAR'], 3.6, [-8.2, 3.0, bureau.max.z + 0.12], { bg: '#2c3e70', border: '#d4af37' });
+    rt.tag('hallDoor', door(rt, 0, hall.max.z, 1.8, 2.6, 0xd8c0a0));
+    rt.sign(['TOWN HALL'], 3.2, [0, 3.35, hall.max.z + 0.12], { bg: '#5a1a14', border: '#d4af37' });
+    rt.sign(['Closed for the funeral', "of the Governor's husband"], 1.4, [1.6, 1.5, hall.max.z + 0.14], { bg: '#f3ead2', fg: '#2a1a10' });
+    rt.tag('tavernDoor', door(rt, 8.6, tavern.max.z, 1.3, 2.3, 0xc89060));
+    rt.sign(['THE TOUCHY', 'HERRING'], 2.8, [8.6, 3.1, tavern.max.z + 0.12], { bg: '#2a4a3a', border: '#c9a44a' });
+
+    // Flag on the town hall
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8, 12, 4), rt.mat(0xb3262d, { side: THREE.DoubleSide }));
+    rt.cylinder(0.04, 0.04, 3.2, [0, hall.max.y + 1.4, hall.min.z + 1.5], rt.mat(0x3a2412));
+    flag.position.set(0.72, hall.max.y + 2.5, hall.min.z + 1.5);
+    rt.add(flag);
+    const base = (flag.geometry.attributes.position.array as Float32Array).slice();
+    rt.onUpdate((_, t) => {
+      const pos = flag.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = base[i * 3] + 0.7;
+        pos.setZ(i, Math.sin(x * 4 - t * 5) * 0.08 * x);
+      }
+      pos.needsUpdate = true;
+      flag.geometry.computeVertexNormals();
+    });
+
+    // No-parking zone and sign in front of the town hall
+    const lines = new THREE.Group();
+    const paint = rt.mat(0xf4f0e0, { roughness: 0.6 });
+    for (const [w, d, x, z] of [[3.4, 0.08, 0, -0.85], [3.4, 0.08, 0, 0.85], [0.08, 1.78, -1.7, 0], [0.08, 1.78, 1.7, 0]]) {
+      rt.box([w, 0.01, d], [x, 0.006, z], paint, { parent: lines });
     }
-    rect(ctx, '#4a3a2a', 46, 68, 24, 36);
-    rect(ctx, '#d4af37', 64, 86, 2, 2);
-    ctx.font = SMALL_FONT;
-    outlinedText(ctx, 'BUREAU OF THE LIVING', 58, 30, '#f3e6c0');
-    outlinedText(ctx, '& SIMILAR', 58, 36, '#f3e6c0');
+    for (let i = -1.4; i <= 1.4; i += 0.4) rt.box([0.08, 0.01, 1.9], [i, 0.006, 0], paint, { parent: lines }).rotation.y = 0.6;
+    lines.position.set(-0.4, 0, -1.2);
+    rt.add(lines);
+    rt.tag('spot', lines);
+    const signPole = rt.cylinder(0.04, 0.04, 2.2, [2.2, 1.1, -2.4], rt.mat(0x666666, { metalness: 0.6 }));
+    const disk = rt.cylinder(0.32, 0.32, 0.04, [2.2, 2.2, -2.36], rt.mat(0xc0392b));
+    disk.rotation.x = Math.PI / 2;
+    const bar = rt.box([0.42, 0.1, 0.02], [2.2, 2.2, -2.33], rt.mat(0xf4f0e0));
+    const signGroup = new THREE.Group();
+    signGroup.add(signPole, disk, bar);
+    rt.add(signGroup);
+    rt.tag('sign', signGroup);
 
-    // Town hall
-    rect(ctx, '#d8cbb0', 122, 28, 96, 76);
-    ctx.fillStyle = '#c2b496';
-    ctx.beginPath();
-    ctx.moveTo(116, 30);
-    ctx.lineTo(170, 10);
-    ctx.lineTo(224, 30);
-    ctx.fill();
-    for (let x = 128; x < 216; x += 16) rect(ctx, '#efe6d2', x, 36, 6, 68);
-    rect(ctx, '#5a3a22', 160, 70, 20, 34);
-    rect(ctx, '#3b2412', 169, 2, 1, 12);
-    const wave = Math.floor(g.time * 3) % 2;
-    rect(ctx, '#b3262d', 170, 2 + wave, 10, 6);
-    outlinedText(ctx, 'TOWN HALL', 170, 22, '#3b2412');
-    // No parking sign
-    rect(ctx, '#555', 206, 76, 1, 28);
-    rect(ctx, '#c0392b', 201, 70, 11, 11);
-    rect(ctx, '#f4f0e0', 202, 71, 9, 9);
-    rect(ctx, '#c0392b', 203, 74, 7, 3);
+    // Parked goat (appears once Barnaby parks her)
+    const goat = makeGoat();
+    goat.position.set(-0.4, 0, -1.2);
+    goat.rotation.y = -0.3;
+    goat.getObjectByName('brochure')!.visible = false;
+    rt.add(goat);
+    rt.tag('parkedGoat', goat);
+    const hazard = rt.pointLight(0xffa020, 0, 3, [-0.4, 0.9, -1.2]);
+    rt.onUpdate((_, t) => {
+      animateGoat(goat, t);
+      hazard.intensity = goat.visible && Math.floor(t * 1.6) % 2 === 0 ? 3 : 0;
+    });
 
-    // The Touchy Herring
-    rect(ctx, '#7a4a2a', 236, 38, 84, 66);
-    ctx.fillStyle = '#5a2a1a';
-    ctx.beginPath();
-    ctx.moveTo(230, 40);
-    ctx.lineTo(278, 18);
-    ctx.lineTo(326, 40);
-    ctx.fill();
-    rect(ctx, '#3a2010', 262, 68, 20, 36);
-    rect(ctx, '#e8c070', 244, 54, 12, 10);
-    rect(ctx, '#e8c070', 292, 54, 12, 10);
-    rect(ctx, '#3b2412', 284, 58, 16, 1);
-    rect(ctx, '#c0c8d0', 288, 60, 12, 6); // herring sign
-    rect(ctx, '#c0c8d0', 286, 61, 2, 4);
-    rect(ctx, '#111', 298, 62, 1, 1);
+    // Constable Bramble on duty
+    rt.actor('constable', CONSTABLE_CHAR, { x: 3.4, z: -1.6 }, { x: 0, z: 6 });
 
-    // Cobblestones and parking spot
-    rect(ctx, '#7c7468', 0, 100, 320, 40);
-    for (let y = 102; y < 140; y += 5) {
-      for (let x = (y % 10) * 1.5; x < 320; x += 12) rect(ctx, '#6a6258', x, y, 9, 1);
-    }
-    for (let x = 152; x < 194; x += 6) {
-      rect(ctx, '#f4f0e0', x, 106, 3, 1);
-      rect(ctx, '#f4f0e0', x, 118, 3, 1);
-    }
-    rect(ctx, '#f4f0e0', 151, 106, 1, 13);
-    rect(ctx, '#f4f0e0', 194, 106, 1, 13);
+    // Life on the square
+    lampPost(rt, [-4.6, 0, -2.6], 3.2);
+    lampPost(rt, [5.4, 0, -2.6], 3.2);
+    rt.model('Environment_PalmTree_1', [-12.5, 0, 1], { rotY: 1.1, scale: 1.5 });
+    rt.model('Environment_PalmTree_2', [13.4, 0, 3.6], { rotY: 0.4, scale: 1.3 });
+    for (const [x, z, r] of [[6.3, -2.8, 0.2], [6.9, -2.4, 1.4]]) rt.model('Prop_Barrel', [x, 0, z], { rotY: r });
+    rt.model('Prop_Chest_Closed', [-5.9, 0, -2.8], { rotY: 0.3 });
+    const bench = new THREE.MeshStandardMaterial({ map: planksTexture('#7a4a26', [1, 1], 2) });
+    rt.box([1.8, 0.08, 0.5], [-3.2, 0.45, -2.6], bench);
+    for (const x of [-3.9, -2.5]) rt.box([0.08, 0.45, 0.45], [x, 0.22, -2.6], rt.mat(0x3a2414));
   },
 
   hotspots: [
     {
-      id: 'bureau',
+      id: 'bureauBuilding',
       name: 'Bureau of the Living and Similar',
-      rect: { x: 8, y: 22, w: 100, h: 46 },
+      box: { center: [-8.2, 4.5, -4.5], size: [4.2, 6, 1] },
+      walkTo: { x: -8.2, z: 0.2 },
       verbs: {
         look: (g) => g.say("The Bureau of the Living and Similar. If anyone can un-kill me, it's the paperwork."),
       },
@@ -96,18 +154,27 @@ export const square: Scene = {
     {
       id: 'townhall',
       name: 'town hall',
-      rect: { x: 118, y: 10, w: 104, h: 94 },
-      walkTo: { x: 170, y: 108 },
+      box: { center: [0, 5, -5], size: [8, 8, 1] },
+      walkTo: { x: 0.5, z: 0 },
       verbs: {
-        look: (g) => g.say("The town hall. There's a 'Closed for the funeral of the Governor's husband' sign. My funeral. They didn't even wait for me."),
-        open: (g) => g.say("Locked. Probably still grieving."),
+        look: (g) =>
+          g.say("The town hall. 'Closed for the funeral of the Governor's husband'. My funeral. They didn't even wait for me."),
+        open: (g) => g.say('Locked. Probably still grieving.'),
+      },
+    },
+    {
+      id: 'hallDoor',
+      name: 'town hall door',
+      walkTo: { x: 0.4, z: -0.6 },
+      verbs: {
+        look: (g) => g.say('A big official door with a big official lock.'),
+        open: (g) => g.say('Locked. Probably still grieving.'),
       },
     },
     {
       id: 'sign',
       name: 'no-parking sign',
-      rect: { x: 200, y: 68, w: 14, h: 14 },
-      walkTo: { x: 200, y: 110 },
+      walkTo: { x: 2.0, z: -0.6 },
       verbs: {
         look: (g) => g.say("'NO PARKING. Strictly enforced. By order of the Constable.' Nobody has ever dared."),
         pickup: (g) => g.say("Stealing a sign would be a crime. Unfortunately not one he'd notice."),
@@ -116,9 +183,8 @@ export const square: Scene = {
     {
       id: 'spot',
       name: 'no-parking zone',
-      rect: { x: 150, y: 104, w: 46, h: 16 },
-      walkTo: { x: 172, y: 124 },
-      face: 'left',
+      walkTo: { x: -0.4, z: 0.5 },
+      faceTo: { x: -0.4, z: -1.2 },
       verbs: {
         look: (g) => g.say('A freshly painted no-parking zone, right in front of the town hall. So tempting.'),
       },
@@ -128,35 +194,18 @@ export const square: Scene = {
     {
       id: 'parkedGoat',
       name: 'double-parked goat',
-      rect: { x: 158, y: 98, w: 28, h: 18 },
-      walkTo: { x: 172, y: 124 },
+      walkTo: { x: -0.4, z: 0.5 },
       visible: (g) => !!g.flags.goatParked,
-      draw: (ctx, g) => {
-        const chew = Math.floor(g.time * 3) % 2;
-        rect(ctx, '#e8e4dc', 164, 104, 14, 7);
-        rect(ctx, '#e8e4dc', 176, 100 + chew, 6, 6);
-        rect(ctx, '#777', 179, 98 + chew, 1, 3);
-        rect(ctx, '#111', 180, 102 + chew, 1, 1);
-        rect(ctx, '#555', 165, 111, 2, 4);
-        rect(ctx, '#555', 175, 111, 2, 4);
-        if (Math.floor(g.time * 1.5) % 2 === 0) rect(ctx, '#f2a63a', 162, 104, 2, 2); // hazard lights
-      },
       verbs: {
-        look: (g) => g.say('My goat, parked with criminal elegance.'),
-        talk: (g) => g.sayAs(GOAT, 'Meeeh.'),
+        look: (g) => g.say('My goat, parked with criminal elegance. She even has hazard lights.'),
+        talk: (g) => g.sayAs(PARKED_GOAT, 'Meeeh.'),
         pickup: (g) => g.say("She's doing important work. Leave her."),
       },
     },
     {
       id: 'constable',
       name: 'constable',
-      rect: { x: 214, y: 78, w: 16, h: 36 },
-      walkTo: { x: 202, y: 124 },
-      face: 'right',
-      draw: (ctx, g) => {
-        drawNpc(ctx, g, CONSTABLE, CONSTABLE_LOOK, 222, 114, 'left');
-        rect(ctx, '#f4f0e0', 213, 96, 4, 5); // ticket book
-      },
+      walkTo: { x: 3.2, z: -0.3 },
       verbs: {
         look: (g) =>
           g.flags.digesting
@@ -169,7 +218,7 @@ export const square: Scene = {
               once: true,
               run: async (g) => {
                 await g.sayAs(CONSTABLE, "Evening. Shortrope, isn't it? My condolences.");
-                await g.say("For what?");
+                await g.say('For what?');
                 await g.sayAs(CONSTABLE, 'For your death, sir. Sad business. Lovely statue though.');
               },
             },
@@ -181,7 +230,7 @@ export const square: Scene = {
                   await g.sayAs(CONSTABLE, "Gladly, sir! What for? You'll have to actually break a rule, you know.");
                   return;
                 }
-                await g.sayAs(CONSTABLE, "Not now, sir. Never on an empty...");
+                await g.sayAs(CONSTABLE, 'Not now, sir. Never on an empty...');
                 await g.sayAs(CONSTABLE, 'Never mind. Police secret.');
               },
             },
@@ -197,7 +246,7 @@ export const square: Scene = {
             {
               text: 'Carry on.',
               run: async (g) => {
-                await g.sayAs(CONSTABLE, "Always do, sir.");
+                await g.sayAs(CONSTABLE, 'Always do, sir.');
                 return 'exit';
               },
             },
@@ -222,35 +271,34 @@ export const square: Scene = {
           await g.say('A little something from the Touchy Herring, constable. On the house.');
           await g.sayAs(CONSTABLE, 'Chili? On duty? Well... just a spoonful.');
           await g.sayAs(CONSTABLE, '...');
+          await g.gesture('constable', 'Yes');
           await g.sayAs(CONSTABLE, 'Ooh. I feel... legally alert.');
           g.flags.digesting = true;
           if (g.flags.goatParked) await writeFine(g);
         },
-        brochure: (g) => g.sayAs(CONSTABLE, "I already have a timeshare, sir. Tuesdays, every other leap year."),
+        brochure: (g) => g.sayAs(CONSTABLE, 'I already have a timeshare, sir. Tuesdays, every other leap year.'),
       },
     },
     {
       id: 'bureauDoor',
       name: 'Bureau door',
-      rect: { x: 46, y: 68, w: 24, h: 36 },
-      walkTo: { x: 58, y: 108 },
-      exitTo: { scene: 'bureau', at: { x: 292, y: 124 }, facing: 'left' },
+      walkTo: { x: -8.2, z: -0.6 },
+      exitTo: { scene: 'bureau', at: { x: 5.2, z: 1.6 }, faceTo: { x: 0, z: 1.6 } },
       verbs: { look: (g) => g.say("A sign on the door: 'Open. Theoretically.'") },
     },
     {
       id: 'tavernDoor',
       name: 'the Touchy Herring',
-      rect: { x: 256, y: 50, w: 32, h: 54 },
-      walkTo: { x: 272, y: 108 },
-      exitTo: { scene: 'tavern', at: { x: 30, y: 124 }, facing: 'right' },
+      walkTo: { x: 8.6, z: -0.6 },
+      exitTo: { scene: 'tavern', at: { x: -5.4, z: 1.4 }, faceTo: { x: 0, z: 1.4 } },
       verbs: { look: (g) => g.say("The Touchy Herring. Best chili on the island. Don't ask about the name.") },
     },
     {
       id: 'toQuay',
       name: 'the quay',
-      rect: { x: 0, y: 60, w: 12, h: 80 },
-      walkTo: { x: 1, y: 122 },
-      exitTo: { scene: 'quay', at: { x: 300, y: 120 }, facing: 'left' },
+      box: { center: [-12.2, 1.5, 2], size: [1.6, 3, 6] },
+      walkTo: { x: -11, z: 2.2 },
+      exitTo: { scene: 'quay', at: { x: 10.2, z: 2.4 }, faceTo: { x: 0, z: 2.4 } },
     },
   ],
 };
@@ -279,6 +327,7 @@ async function writeFine(g: Game) {
   await g.sayAs(CONSTABLE, "Shortrope? Aren't you dead?");
   await g.say('Do I look dead?');
   await g.sayAs(CONSTABLE, 'You look... digested. Like me. Fine it is.');
+  await g.gesture('constable', 'Punch');
   await g.sayAs(CONSTABLE, 'One fine, in the name of Shortrope. Payable at the Bureau.');
   g.addItem('fine');
   await g.say('My first fine! I could cry.');

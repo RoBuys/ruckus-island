@@ -1,86 +1,45 @@
-import { drawPerson, type PersonLook } from '../engine/draw';
-import type { Game } from '../engine/game';
-import type { Facing, Speaker } from '../engine/types';
+import type { CharacterSpec, Speaker } from '../engine/types';
 
-export const HERO_COLOR = '#ffffff';
+// Speakers: the id names the actor (or tagged object) the text floats above.
+export const HERO: Speaker = { id: 'hero', color: '#ffffff' };
+export const YSALINE: Speaker = { id: 'ysaline', color: '#ff9ecf' };
+export const GAFFER: Speaker = { id: 'sailor', color: '#7fd4ff' };
+export const GOAT: Speaker = { id: 'goat', color: '#e0e0e0' };
+export const PARKED_GOAT: Speaker = { id: 'parkedGoat', color: '#e0e0e0' };
+export const CONSTABLE: Speaker = { id: 'constable', color: '#ffd75e' };
+export const MEG: Speaker = { id: 'meg', color: '#9eff9e' };
+export const CLERK: Speaker = { id: 'clerk', color: '#c8a8ff' };
 
-/** Barnaby Shortrope: black tricorn, red coat, a beard he is proud of. */
-export const BARNABY: PersonLook = {
-  skin: '#f0c08a',
-  coat: '#b3262d',
-  pants: '#2c3e70',
-  beard: '#6b3a1e',
-  hair: '#6b3a1e',
-  hat: 'tricorn',
-  hatColor: '#1b1b22',
-  feather: '#f2d04a',
-  belt: '#d4af37',
-};
+// 3D characters from the Quaternius Pirate Kit (CC0). Tints recolour a shared model.
+export const BARNABY: CharacterSpec = { model: 'Characters_Captain_Barbarossa', height: 1.8, speaker: HERO };
+export const YSALINE_CHAR: CharacterSpec = { model: 'Characters_Anne', height: 1.72, speaker: YSALINE };
+export const GAFFER_CHAR: CharacterSpec = { model: 'Characters_Henry', height: 1.7, speaker: GAFFER };
+export const CONSTABLE_CHAR: CharacterSpec = { model: 'Characters_Mako', height: 1.85, speaker: CONSTABLE };
+export const MEG_CHAR: CharacterSpec = { model: 'Characters_Anne', height: 1.7, tint: 0xffc8a0, speaker: MEG };
+export const CLERK_CHAR: CharacterSpec = { model: 'Characters_Sharky', height: 1.75, tint: 0xc8ccd8, speaker: CLERK };
+export const STATUE_CHAR: CharacterSpec = { model: 'Characters_Captain_Barbarossa', height: 2.3, tint: 0x8a8a90, speaker: HERO };
+export const SLEEPER_CHAR: CharacterSpec = { model: 'Characters_Henry', height: 1.65, tint: 0x9a9aa8, speaker: HERO };
 
-export const YSALINE_LOOK: PersonLook = {
-  skin: '#d9a273',
-  coat: '#2f6b4f',
-  pants: '#3a2a1e',
-  hair: '#1e1010',
-  hat: 'bun',
-  belt: '#d4af37',
-};
-
-export const GAFFER_LOOK: PersonLook = {
-  skin: '#e2b48c',
-  coat: '#3c5a7a',
-  pants: '#5a4a3a',
-  beard: '#dddddd',
-  hat: 'cap',
-  hatColor: '#24344a',
-};
-
-export const CONSTABLE_LOOK: PersonLook = {
-  skin: '#f2c9a0',
-  coat: '#1f2f6b',
-  pants: '#1a1a2a',
-  hat: 'kepi',
-  hatColor: '#1f2f6b',
-  beard: '#8a5a2a',
-  belt: '#111111',
-};
-
-export const MEG_LOOK: PersonLook = {
-  skin: '#e8b090',
-  coat: '#7a2f5a',
-  pants: '#3a2030',
-  hair: '#c2461f',
-  hat: 'bun',
-  apron: '#e8e0d0',
-};
-
-export const CLERK_LOOK: PersonLook = {
-  skin: '#d8d0c0',
-  coat: '#6a6a70',
-  pants: '#4a4a50',
-  hair: '#8a8a8a',
-  hat: 'none',
-  belt: '#4a4a50',
-};
-
-// Speakers: where each character's lines appear, and in which colour.
-// They must stay the same objects, so the engine can tell who is talking.
-export const YSALINE: Speaker = { x: 128, y: 82, color: '#ff9ecf' };
-export const GAFFER: Speaker = { x: 248, y: 66, color: '#7fd4ff' };
-export const GOAT: Speaker = { x: 45, y: 92, color: '#d8d8d8' };
-export const CONSTABLE: Speaker = { x: 212, y: 72, color: '#ffd75e' };
-export const MEG: Speaker = { x: 248, y: 40, color: '#9eff9e' };
-export const CLERK: Speaker = { x: 160, y: 40, color: '#c8a8ff' };
-
-export function drawNpc(
-  ctx: CanvasRenderingContext2D,
-  g: Game,
-  speaker: Speaker,
-  look: PersonLook,
-  x: number,
-  y: number,
-  facing: Facing,
-  scale = 1,
-) {
-  drawPerson(ctx, x, y, scale, look, { facing, walk: null, talking: g.isSpeaking(speaker), time: g.time });
-}
+export const MODELS = [
+  'Characters_Captain_Barbarossa',
+  'Characters_Anne',
+  'Characters_Henry',
+  'Characters_Mako',
+  'Characters_Sharky',
+  'Ship_Large',
+  'Environment_Dock',
+  'Environment_Dock_Pole',
+  'Environment_House1',
+  'Environment_House2',
+  'Environment_House3',
+  'Environment_PalmTree_1',
+  'Environment_PalmTree_2',
+  'Environment_Rock_2',
+  'Prop_Barrel',
+  'Prop_Bottle_1',
+  'Prop_Bottle_2',
+  'Prop_Bucket_Fishes',
+  'Prop_Cannon',
+  'Prop_Anchor',
+  'Prop_Chest_Closed',
+];

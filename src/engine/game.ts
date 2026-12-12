@@ -1,33 +1,32 @@
-import { FONT, drawPerson, outlinedText, rect, wrapText, type PersonLook } from './draw';
-import { clampToPolygon, inRect } from './geometry';
+import * as THREE from 'three';
+import { Actor } from './actor';
+import { loadModels } from './assets';
+import { clampToPolygon } from './geometry';
+import { SceneRuntime } from './runtime';
+import { UI } from './ui';
+import { World } from './world';
 import {
   VERBS,
   type Action,
+  type CharacterSpec,
   type DialogueOption,
-  type Facing,
   type Hotspot,
   type Item,
   type Point,
-  type Rect,
   type Scene,
   type Speaker,
   type Verb,
 } from './types';
 
-/** World size: a 320x200 low-res screen, drawn 3x bigger on the canvas. */
-export const W = 320;
-export const H = 200;
-export const SCENE_H = 140;
-const SCALE = 3;
-const UI_TOP = 150;
-const SAVE_KEY = 'ruckus-island-save-v1';
+const SAVE_KEY = 'ruckus-island-save-v2';
+const MAX_OPTIONS = 5;
 
 const DEFAULT_LINES: Record<Verb, string[]> = {
   walk: [''],
-  look: ["Nothing special.", "It's exactly what it looks like."],
+  look: ['Nothing special.', "It's exactly what it looks like."],
   pickup: ["I can't pick that up.", "That's not coming with me."],
   use: ["I can't use that.", "I don't see how."],
-  talk: ["It's not very talkative.", "No answer. Rude."],
+  talk: ["It's not very talkative.", 'No answer. Rude.'],
   give: ["I'd rather keep it."],
   open: ["It doesn't open.", "There's nothing to open."],
 };
@@ -35,96 +34,86 @@ const DEFAULT_LINES: Record<Verb, string[]> = {
 interface SaveData {
   scene: string;
   x: number;
-  y: number;
-  facing: Facing;
+  z: number;
+  heading: number;
   inventory: string[];
   flags: Record<string, boolean>;
 }
 
 export interface GameConfig {
+  root: HTMLElement;
+  models: string[];
   scenes: Scene[];
   items: Item[];
-  start: { scene: string; at: Point; facing: Facing };
-  hero: { look: PersonLook; color: string };
+  start: { scene: string; at: Point; faceTo?: Point };
+  hero: CharacterSpec;
 }
 
-interface Bubble {
-  text: string;
-  speaker: Speaker | 'hero';
+interface Speech {
+  speaker: Speaker;
   until: number;
   resolve: () => void;
 }
 
-interface DialogueState {
-  options: { option: DialogueOption; index: number }[];
-  resolve: (choice: { option: DialogueOption; index: number }) => void;
-}
-
-const verbRect = (i: number): Rect => ({ x: 4 + (i % 3) * 51, y: UI_TOP + 3 + Math.floor(i / 3) * 15, w: 49, h: 13 });
-const itemRect = (i: number): Rect => ({ x: 161 + (i % 4) * 39, y: UI_TOP + 3 + Math.floor(i / 4) * 23, w: 37, h: 21 });
-const MAX_OPTIONS = 5;
-const optionRect = (i: number): Rect => ({ x: 2, y: UI_TOP + 1 + i * 9.6, w: W - 4, h: 9.6 });
-
 export class Game {
-  private ctx: CanvasRenderingContext2D;
+  private world!: World;
+  private ui: UI;
   private scenes = new Map<string, Scene>();
   private items = new Map<string, Item>();
+  private runtimes = new Map<string, SceneRuntime>();
+  private rt!: SceneRuntime;
+  private hero!: Actor;
   private state: SaveData;
-
-  private hero: {
-    x: number;
-    y: number;
-    facing: Facing;
-    target: Point | null;
-    onArrive: (() => void) | null;
-    phase: number;
-  };
 
   private busy = 0;
   private verb: Verb = 'walk';
   private pendingItem: string | null = null;
-  private mouse: Point = { x: -1, y: -1 };
-  private bubble: Bubble | null = null;
-  private narration: { text: string; resolve: () => void } | null = null;
-  private dialogueState: DialogueState | null = null;
-  private fade = 1;
-  private lastFrame = 0;
-  /** Seconds since start; useful for animations in scene drawing code. */
+  private hoverHotspot: Hotspot | null = null;
+  private hoverItem: string | null = null;
+  private speech: Speech | null = null;
+  private narration: (() => void) | null = null;
+  private inDialogue = false;
+  private clock = new THREE.Clock();
+  private raycaster = new THREE.Raycaster();
+  private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private tmp = new THREE.Vector3();
+  /** Seconds since start; handy for animations. */
   time = 0;
 
-  constructor(
-    private canvas: HTMLCanvasElement,
-    private config: GameConfig,
-  ) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D not supported');
-    this.ctx = ctx;
+  constructor(private config: GameConfig) {
     for (const s of config.scenes) this.scenes.set(s.id, s);
     for (const i of config.items) this.items.set(i.id, i);
-
     this.state = this.load() ?? {
       scene: config.start.scene,
       x: config.start.at.x,
-      y: config.start.at.y,
-      facing: config.start.facing,
+      z: config.start.at.z,
+      heading: 0,
       inventory: [],
       flags: {},
     };
-    this.hero = { x: this.state.x, y: this.state.y, facing: this.state.facing, target: null, onArrive: null, phase: 0 };
-
-    canvas.addEventListener('pointermove', (e) => (this.mouse = this.toWorld(e)));
-    canvas.addEventListener('pointerleave', () => (this.mouse = { x: -1, y: -1 }));
-    canvas.addEventListener('pointerdown', (e) => {
-      this.mouse = this.toWorld(e);
-      this.onClick(this.mouse, e.button === 2);
+    this.ui = new UI(config.root, (v) => {
+      if (this.busy) return;
+      this.verb = v;
+      this.pendingItem = null;
     });
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  start() {
-    requestAnimationFrame((t) => this.frame(t));
-    const scene = this.scene;
-    if (scene.onEnter) void this.run(scene.onEnter);
+  async start() {
+    this.world = new World(this.ui.viewport);
+    await loadModels(this.config.models, (done, total) => this.ui.setLoading(done / total));
+    this.hero = new Actor('hero', this.config.hero);
+
+    const startAt = { x: this.state.x, z: this.state.z };
+    this.enterScene(this.state.scene, startAt);
+    this.hero.setHeading(this.state.heading, true);
+    if (!this.load() && this.config.start.faceTo) this.hero.faceTowards(this.config.start.faceTo, true);
+
+    this.bindInput();
+    this.ui.setLoading(null);
+    this.ui.setFade(0, 900);
+    this.loop();
+    const onEnter = this.rt.def.onEnter;
+    if (onEnter) void this.run(onEnter);
   }
 
   newGame() {
@@ -136,12 +125,6 @@ export class Game {
 
   get flags(): Record<string, boolean> {
     return this.state.flags;
-  }
-
-  get scene(): Scene {
-    const s = this.scenes.get(this.state.scene);
-    if (!s) throw new Error(`Unknown scene ${this.state.scene}`);
-    return s;
   }
 
   has(item: string): boolean {
@@ -161,7 +144,7 @@ export class Game {
 
   /** The hero says something. */
   say(text: string): Promise<void> {
-    return this.speak('hero', text);
+    return this.speak(this.config.hero.speaker, text);
   }
 
   /** Someone else says something. */
@@ -169,42 +152,43 @@ export class Game {
     return this.speak(speaker, text);
   }
 
-  isSpeaking(speaker: Speaker): boolean {
-    return this.bubble?.speaker === speaker;
-  }
-
   /** A caption box that waits for a click. */
   narrate(text: string): Promise<void> {
-    return new Promise((resolve) => (this.narration = { text, resolve }));
+    this.ui.showNarration(text);
+    return new Promise((resolve) => {
+      this.narration = () => {
+        this.ui.hideNarration();
+        resolve();
+      };
+    });
   }
 
   wait(seconds: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   }
 
-  walk(to: Point): Promise<void> {
-    const target = clampToPolygon(to, this.scene.walkArea);
-    return new Promise((resolve) => {
-      this.hero.onArrive?.();
-      this.hero.target = target;
-      this.hero.onArrive = resolve;
-    });
+  /** An actor of the current scene (or the hero, with id 'hero'). */
+  actor(id: string): Actor | undefined {
+    return id === 'hero' ? this.hero : this.rt.actors.get(id);
   }
 
-  face(facing: Facing) {
-    this.hero.facing = facing;
+  /** Plays a one-off animation on an actor and waits for it. */
+  async gesture(id: string, animation: string) {
+    await this.actor(id)?.gesture(animation);
   }
 
-  async goto(sceneId: string, at: Point, facing?: Facing) {
+  async walk(to: Point) {
+    await this.hero.moveTo(clampToPolygon(to, this.rt.def.walkArea));
+  }
+
+  async goto(sceneId: string, at: Point, faceTo?: Point) {
     if (!this.scenes.has(sceneId)) throw new Error(`Unknown scene ${sceneId}`);
-    this.state.scene = sceneId;
-    this.hero.x = at.x;
-    this.hero.y = at.y;
-    this.hero.target = null;
-    if (facing) this.hero.facing = facing;
-    this.fade = 1;
+    this.ui.setFade(1, 350);
+    await this.wait(0.36);
+    this.enterScene(sceneId, at, faceTo);
     this.save();
-    const onEnter = this.scene.onEnter;
+    this.ui.setFade(0, 450);
+    const onEnter = this.rt.def.onEnter;
     if (onEnter) await onEnter(this);
   }
 
@@ -216,10 +200,16 @@ export class Game {
       // Only MAX_OPTIONS lines fit: keep the first ones and always the last (usually "Goodbye").
       if (available.length > MAX_OPTIONS) available.splice(MAX_OPTIONS - 1, available.length - MAX_OPTIONS);
       if (available.length === 0) return;
-      const choice = await new Promise<{ option: DialogueOption; index: number }>((resolve) => {
-        this.dialogueState = { options: available, resolve };
-      });
-      this.dialogueState = null;
+      this.inDialogue = true;
+      const pick = await new Promise<number>((resolve) =>
+        this.ui.showDialogue(
+          available.map((a) => a.option.text),
+          resolve,
+        ),
+      );
+      this.ui.hideDialogue();
+      this.inDialogue = false;
+      const choice = available[pick];
       if (choice.option.once) this.flags[`dlg:${id}:${choice.index}`] = true;
       await this.say(choice.option.text);
       const result = await choice.option.run(this);
@@ -228,137 +218,106 @@ export class Game {
     }
   }
 
-  // ───────────────────────── Internals ─────────────────────────
+  // ───────────────────────── Scenes ─────────────────────────
 
-  private speak(speaker: Speaker | 'hero', text: string): Promise<void> {
-    return new Promise((resolve) => {
-      this.bubble?.resolve();
-      this.bubble = { text, speaker, until: this.time + Math.max(1.6, text.length * 0.065), resolve };
-    });
-  }
-
-  private async run(fn: Action) {
-    this.busy++;
-    try {
-      await fn(this);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      this.busy--;
-      this.save();
+  private enterScene(id: string, at: Point, faceTo?: Point) {
+    const def = this.scenes.get(id);
+    if (!def) throw new Error(`Unknown scene ${id}`);
+    let rt = this.runtimes.get(id);
+    if (!rt) {
+      rt = new SceneRuntime(def, this.world.renderer);
+      def.build(rt);
+      rt.buildProxies(def.hotspots);
+      this.runtimes.set(id, rt);
     }
-  }
-
-  private save() {
-    this.state.x = this.hero.target?.x ?? this.hero.x;
-    this.state.y = this.hero.target?.y ?? this.hero.y;
-    this.state.facing = this.hero.facing;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
-  }
-
-  private load(): SaveData | null {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      const data = JSON.parse(raw) as SaveData;
-      return this.scenes.has(data.scene) ? data : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private toWorld(e: PointerEvent): Point {
-    const r = this.canvas.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
-  }
-
-  private depthScale(y: number): number {
-    const ys = this.scene.walkArea.map((p) => p.y);
-    const minY = Math.min(...ys);
-    const maxY = Math.max(...ys);
-    const [top, bottom] = this.scene.depthScale ?? [0.85, 1];
-    const t = maxY === minY ? 1 : Math.max(0, Math.min(1, (y - minY) / (maxY - minY)));
-    return top + (bottom - top) * t;
-  }
-
-  private heroSpeaker(): Speaker {
-    return { x: this.hero.x, y: this.hero.y - 40 * this.depthScale(this.hero.y), color: this.config.hero.color };
+    this.rt = rt;
+    this.state.scene = id;
+    rt.three.add(this.hero.root);
+    this.hero.setPosition(at);
+    if (faceTo) this.hero.faceTowards(faceTo, true);
+    this.world.setRuntime(rt);
+    this.hoverHotspot = null;
   }
 
   private visibleHotspots(): Hotspot[] {
-    return this.scene.hotspots.filter((h) => !h.visible || h.visible(this));
+    return this.rt.def.hotspots.filter((h) => !h.visible || h.visible(this));
   }
 
-  private hotspotAt(p: Point): Hotspot | null {
-    if (p.y >= SCENE_H) return null;
-    const hs = this.visibleHotspots();
-    for (let i = hs.length - 1; i >= 0; i--) if (inRect(p, hs[i].rect)) return hs[i];
-    return null;
-  }
+  // ───────────────────────── Input ─────────────────────────
 
-  private itemAt(p: Point): string | null {
-    const inv = this.state.inventory;
-    for (let i = 0; i < inv.length && i < 8; i++) if (inRect(p, itemRect(i))) return inv[i];
-    return null;
-  }
-
-  private itemName(id: string): string {
-    return this.items.get(id)?.name ?? id;
-  }
-
-  private onClick(p: Point, right: boolean) {
-    if (this.narration) {
-      const n = this.narration;
-      this.narration = null;
-      n.resolve();
-      return;
-    }
-    if (this.bubble) {
-      const b = this.bubble;
-      this.bubble = null;
-      b.resolve();
-      return;
-    }
-    if (this.dialogueState) {
-      const ds = this.dialogueState;
-      ds.options.forEach((o, i) => {
-        if (inRect(p, optionRect(i))) ds.resolve(o);
-      });
-      return;
-    }
-    if (this.busy) return;
-
-    if (p.y >= UI_TOP) {
-      VERBS.forEach((v, i) => {
-        if (inRect(p, verbRect(i))) {
-          this.verb = v.id;
-          this.pendingItem = null;
+  private bindInput() {
+    // Clicking anywhere skips the current line or caption.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (this.narration) {
+          const n = this.narration;
+          this.narration = null;
+          n();
+          e.stopPropagation();
+        } else if (this.speech) {
+          this.endSpeech();
+          e.stopPropagation();
         }
-      });
-      const item = this.itemAt(p);
-      if (item) this.clickItem(item, right);
+      },
+      true,
+    );
+
+    const canvas = this.world.canvas;
+    canvas.addEventListener('pointermove', (e) => this.onHover(e));
+    canvas.addEventListener('pointerleave', () => {
+      this.hoverHotspot = null;
+      this.world.highlight(null);
+    });
+    canvas.addEventListener('pointerdown', (e) => this.onSceneClick(e));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  private pointerRay(e: PointerEvent) {
+    const r = this.world.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.world.camera);
+  }
+
+  private hotspotUnderPointer(e: PointerEvent): Hotspot | null {
+    this.pointerRay(e);
+    const visible = new Set(this.visibleHotspots().map((h) => h.id));
+    const hits = this.raycaster.intersectObjects(this.rt.proxies.filter((p) => visible.has(p.userData.hotspot)), false);
+    if (!hits.length) return null;
+    return this.rt.def.hotspots.find((h) => h.id === hits[0].object.userData.hotspot) ?? null;
+  }
+
+  private onHover(e: PointerEvent) {
+    if (this.busy) {
+      this.world.highlight(null);
       return;
     }
+    const h = this.hotspotUnderPointer(e);
+    this.hoverHotspot = h;
+    this.world.highlight(h && !h.box ? (this.rt.get(h.id) ?? null) : null);
+  }
 
-    if (p.y >= SCENE_H) return;
-    const h = this.hotspotAt(p);
+  private onSceneClick(e: PointerEvent) {
+    if (this.busy || this.inDialogue) return;
+    const right = e.button === 2;
+    const h = this.hotspotUnderPointer(e);
     if (h) {
       if (right) {
         this.verb = 'look';
         this.pendingItem = null;
       }
       void this.run(() => this.perform(h));
-    } else {
-      this.verb = 'walk';
-      this.pendingItem = null;
-      this.hero.onArrive?.();
-      this.hero.onArrive = null;
-      this.hero.target = clampToPolygon(p, this.scene.walkArea);
-      this.save();
+      return;
     }
+    const hit = this.raycaster.ray.intersectPlane(this.ground, this.tmp);
+    if (!hit) return;
+    this.verb = 'walk';
+    this.pendingItem = null;
+    void this.hero.moveTo(clampToPolygon({ x: hit.x, z: hit.z }, this.rt.def.walkArea));
   }
 
-  private clickItem(id: string, right: boolean) {
+  private onItemClick(id: string, right: boolean) {
+    if (this.busy) return;
     const verb = right ? 'look' : this.verb;
     const pending = this.pendingItem;
     if (pending && pending !== id && !right) {
@@ -397,20 +356,38 @@ export class Game {
     }
   }
 
+  // ───────────────────────── Actions ─────────────────────────
+
+  private async run(fn: Action) {
+    this.busy++;
+    this.world.highlight(null);
+    try {
+      await fn(this);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      this.busy--;
+      this.save();
+    }
+  }
+
   private async perform(h: Hotspot) {
     const verb = this.verb;
     const item = this.pendingItem;
     this.verb = 'walk';
     this.pendingItem = null;
 
+    const center = this.rt.hotspotCenter(h.id);
     if (verb !== 'look') {
-      await this.walk(h.walkTo ?? { x: h.rect.x + h.rect.w / 2, y: h.rect.y + h.rect.h });
+      const to = h.walkTo ?? (center ? { x: center.x, z: center.z + 1 } : this.hero.position);
+      await this.walk(to);
     }
-    const cx = h.rect.x + h.rect.w / 2;
-    this.hero.facing = h.face ?? (cx < this.hero.x ? 'left' : 'right');
+    const faceTo = h.faceTo ?? (center ? { x: center.x, z: center.z } : null);
+    if (faceTo) this.hero.faceTowards(faceTo);
+    await this.wait(0.12);
 
     if (h.exitTo && !item && (verb === 'walk' || verb === 'open')) {
-      await this.goto(h.exitTo.scene, h.exitTo.at, h.exitTo.facing);
+      await this.goto(h.exitTo.scene, h.exitTo.at, h.exitTo.faceTo);
       return;
     }
     if (item && verb === 'use') {
@@ -432,158 +409,120 @@ export class Game {
     else if (verb !== 'walk') await this.say(pick(DEFAULT_LINES[verb]));
   }
 
+  // ───────────────────────── Speech ─────────────────────────
+
+  private speak(speaker: Speaker, text: string): Promise<void> {
+    this.endSpeech();
+    return new Promise((resolve) => {
+      this.speech = { speaker, until: this.time + Math.max(1.8, text.length * 0.07), resolve };
+      this.ui.showSpeech(text, speaker.color);
+      this.placeSpeech();
+      const actor = this.actor(speaker.id);
+      if (actor && !actor.moving && Math.random() < 0.35) void actor.gesture(pick(['Yes', 'Yes', 'Wave', 'No']));
+    });
+  }
+
+  private endSpeech() {
+    const s = this.speech;
+    if (!s) return;
+    this.speech = null;
+    this.ui.hideSpeech();
+    s.resolve();
+  }
+
+  private speakerAnchor(id: string): THREE.Vector3 | null {
+    const actor = this.actor(id);
+    if (actor) return actor.headPosition(this.tmp);
+    const obj = this.rt.get(id);
+    if (obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      return this.tmp.set((box.min.x + box.max.x) / 2, box.max.y + 0.3, (box.min.z + box.max.z) / 2);
+    }
+    return null;
+  }
+
+  private placeSpeech() {
+    if (!this.speech) return;
+    const anchor = this.speakerAnchor(this.speech.speaker.id);
+    if (anchor) {
+      const p = this.world.project(anchor);
+      this.ui.placeSpeech(p.x, p.y);
+    } else {
+      this.ui.placeSpeech(this.ui.viewport.clientWidth / 2, this.ui.viewport.clientHeight * 0.25);
+    }
+  }
+
   // ───────────────────────── Loop ─────────────────────────
 
-  private frame(t: number) {
-    const dt = this.lastFrame ? Math.min(0.05, (t - this.lastFrame) / 1000) : 0;
-    this.lastFrame = t;
-    this.update(dt);
-    this.render();
-    requestAnimationFrame((t2) => this.frame(t2));
-  }
+  private loop = () => {
+    requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, this.clock.getDelta());
+    this.tick(dt);
+    this.world.render();
+  };
 
-  private update(dt: number) {
+  /** Advances the game by dt seconds (also used by tests to run without a visible page). */
+  tick(dt: number) {
     this.time += dt;
-    this.fade = Math.max(0, this.fade - dt * 2.5);
+    if (this.speech && this.time >= this.speech.until) this.endSpeech();
 
-    if (this.bubble && this.time >= this.bubble.until) {
-      const b = this.bubble;
-      this.bubble = null;
-      b.resolve();
+    this.hero.update(dt);
+    this.rt.update(dt, this.time);
+    this.rt.def.update?.(this, this.rt, dt);
+    for (const h of this.rt.def.hotspots) {
+      if (!h.visible) continue;
+      const obj = this.rt.get(h.id);
+      if (obj) obj.visible = h.visible(this);
     }
-
-    const h = this.hero;
-    if (h.target) {
-      const dx = h.target.x - h.x;
-      const dy = h.target.y - h.y;
-      const dist = Math.hypot(dx, dy);
-      const step = 62 * this.depthScale(h.y) * dt;
-      if (Math.abs(dx) > 0.5) h.facing = dx < 0 ? 'left' : 'right';
-      if (dist <= step) {
-        h.x = h.target.x;
-        h.y = h.target.y;
-        h.target = null;
-        const cb = h.onArrive;
-        h.onArrive = null;
-        cb?.();
-      } else {
-        h.x += (dx / dist) * step;
-        h.y += (dy / dist) * step;
-        h.phase = (h.phase + dt * 2.4) % 1;
-      }
-    }
+    this.world.updateCamera(this.hero.root.position.x, dt);
+    this.placeSpeech();
+    this.updatePanel();
   }
 
-  private render() {
-    const ctx = this.ctx;
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    rect(ctx, '#000', 0, 0, W, H);
-
-    // Scene
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, SCENE_H);
-    ctx.clip();
-    const scene = this.scene;
-    scene.drawBackground(ctx, this);
-
-    const drawables: { depth: number; draw: () => void }[] = [];
-    for (const h of this.visibleHotspots()) {
-      if (h.draw) drawables.push({ depth: h.depth ?? h.rect.y + h.rect.h, draw: () => h.draw!(ctx, this) });
-    }
-    drawables.push({
-      depth: this.hero.y,
-      draw: () =>
-        drawPerson(ctx, this.hero.x, this.hero.y, this.depthScale(this.hero.y), this.config.hero.look, {
-          facing: this.hero.facing,
-          walk: this.hero.target ? this.hero.phase : null,
-          talking: this.bubble?.speaker === 'hero',
-          time: this.time,
-        }),
-    });
-    drawables.sort((a, b) => a.depth - b.depth).forEach((d) => d.draw());
-    scene.drawForeground?.(ctx, this);
-
-    ctx.font = FONT;
-    if (this.bubble) this.renderBubble(this.bubble);
-    if (this.narration) this.renderNarration(this.narration.text);
-    if (this.fade > 0) {
-      ctx.fillStyle = `rgba(0,0,0,${this.fade})`;
-      ctx.fillRect(0, 0, W, SCENE_H);
-    }
-    ctx.restore();
-
-    this.renderUI();
-  }
-
-  private renderBubble(b: Bubble) {
-    const ctx = this.ctx;
-    const sp = b.speaker === 'hero' ? this.heroSpeaker() : b.speaker;
-    const lines = wrapText(ctx, b.text, 190);
-    const width = Math.max(...lines.map((l) => ctx.measureText(l).width));
-    const x = Math.max(width / 2 + 3, Math.min(W - width / 2 - 3, sp.x));
-    const y = Math.max(3, sp.y - 4 - lines.length * 8);
-    lines.forEach((l, i) => outlinedText(ctx, l, x, y + i * 8, sp.color));
-  }
-
-  private renderNarration(text: string) {
-    const ctx = this.ctx;
-    const lines = wrapText(ctx, text, 236);
-    const h = lines.length * 9 + 14;
-    const y = (SCENE_H - h) / 2;
-    ctx.fillStyle = 'rgba(8,8,28,0.9)';
-    ctx.fillRect(34, y, 252, h);
-    ctx.strokeStyle = '#c9a44a';
-    ctx.lineWidth = 0.7;
-    ctx.strokeRect(34.5, y + 0.5, 251, h - 1);
-    lines.forEach((l, i) => outlinedText(ctx, l, 160, y + 7 + i * 9, '#f3e6c0'));
-    if (Math.floor(this.time * 2) % 2 === 0) outlinedText(ctx, '>', 280, y + h - 9, '#c9a44a');
-  }
-
-  private renderUI() {
-    const ctx = this.ctx;
-    ctx.font = FONT;
-    const m = this.mouse;
-
-    // Sentence line
-    if (!this.busy && !this.dialogueState) {
-      const hover = this.hotspotAt(m)?.name ?? (m.y >= UI_TOP ? this.itemAt(m) : null);
-      const hoverName = hover && this.itemAt(m) === hover ? this.itemName(hover) : hover;
-      let s = VERBS.find((v) => v.id === this.verb)!.label;
-      if (this.pendingItem) s += ` ${this.itemName(this.pendingItem)} ${this.verb === 'give' ? 'to' : 'with'}`;
-      if (hoverName && hover !== this.pendingItem) s += ` ${hoverName}`;
-      outlinedText(ctx, s, W / 2, SCENE_H + 1.5, '#8ee8d8');
-    }
-
-    if (this.dialogueState) {
-      this.dialogueState.options.forEach(({ option }, i) => {
-        const r = optionRect(i);
-        const hovered = inRect(m, r);
-        outlinedText(ctx, `• ${option.text}`, r.x + 4, r.y + 1, hovered ? '#ffef7a' : '#c48cff', 'left');
-      });
+  private updatePanel() {
+    this.ui.setBusy(this.busy > 0);
+    this.ui.setVerb(this.verb);
+    this.ui.renderInventory(
+      this.state.inventory.map((id) => this.items.get(id)!).filter(Boolean),
+      this.pendingItem,
+      (id, right) => this.onItemClick(id, right),
+      (id) => (this.hoverItem = id),
+    );
+    if (this.busy || this.inDialogue) {
+      this.ui.setSentence(' ');
       return;
     }
+    let s = VERBS.find((v) => v.id === this.verb)!.label;
+    if (this.pendingItem) s += ` ${this.itemName(this.pendingItem)} ${this.verb === 'give' ? 'to' : 'with'}`;
+    const hover = this.hoverItem && this.hoverItem !== this.pendingItem ? this.itemName(this.hoverItem) : this.hoverHotspot?.name;
+    if (hover) s += ` ${hover}`;
+    this.ui.setSentence(s);
+  }
 
-    ctx.globalAlpha = this.busy ? 0.35 : 1;
-    VERBS.forEach((v, i) => {
-      const r = verbRect(i);
-      const hovered = inRect(m, r);
-      const selected = v.id === this.verb;
-      rect(ctx, hovered ? '#123' : '#0a1418', r.x, r.y, r.w, r.h);
-      outlinedText(ctx, v.label, r.x + r.w / 2, r.y + 3, selected ? '#ffffff' : hovered ? '#9ff0dc' : '#3fae8c');
-    });
-    this.state.inventory.slice(0, 8).forEach((id, i) => {
-      const r = itemRect(i);
-      const selected = id === this.pendingItem;
-      rect(ctx, selected ? '#2a2440' : inRect(m, r) ? '#16203a' : '#0c1020', r.x, r.y, r.w, r.h);
-      this.items.get(id)?.icon(ctx, r.x + r.w / 2, r.y + r.h / 2);
-    });
-    for (let i = this.state.inventory.length; i < 8; i++) {
-      const r = itemRect(i);
-      rect(ctx, '#070a14', r.x, r.y, r.w, r.h);
+  private itemName(id: string): string {
+    return this.items.get(id)?.name ?? id;
+  }
+
+  // ───────────────────────── Save ─────────────────────────
+
+  private save() {
+    if (!this.hero) return;
+    const p = this.hero.position;
+    this.state.x = p.x;
+    this.state.z = p.z;
+    this.state.heading = this.hero.getHeading();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+  }
+
+  private load(): SaveData | null {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw) as SaveData;
+      return this.scenes.has(data.scene) ? data : null;
+    } catch {
+      return null;
     }
-    ctx.globalAlpha = 1;
   }
 }
 
