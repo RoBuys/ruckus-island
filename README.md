@@ -25,7 +25,7 @@ The complete adventure is playable, from the Prologue to the epilogue, in 18 sce
 | --- | --- | --- |
 | Prologue + Act I | Quay, square, tavern, Bureau | Barnaby is officially dead. Get fined to prove he's alive. |
 | Interlude | Town hall, all of Port Ruckus | Aunt Ursula explains the Great Stamp. Gather a crew and fit out the *Second Wind*. |
-| Act II | Five islands, by ship | One piece of the Stamp on each: the Isle of Sighs, Noonday, Counter Rock, Echo Reef, Lost Property Atoll. |
+| Act II | Five islands, by ship (a short sailing scene between them; click to skip) | One piece of the Stamp on each: the Isle of Sighs, Noonday, Counter Rock, Echo Reef, Lost Property Atoll. |
 | Act III | The Eternal Palms Club | Robbed and parked in an all-inclusive resort you can't leave. Read the rules. All of them. |
 | Act IV | Smarm's showroom + the hold | Play as Ysaline and Barnaby in turn (⇄ button) to crack Smarm's safe. |
 | Act V | The volcano archive | Shrink through the small print, past the cookie banners, into Smarm's oldest memory. |

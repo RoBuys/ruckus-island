@@ -31,6 +31,7 @@ export function harness(g) {
       T.lines.push('> ' + o.textContent);
       o.click();
     }
+    if (g.skip) g.skip();
     const reader = document.querySelector('.reader:not(.hidden)');
     if (reader) [...reader.querySelectorAll('button')].find((b) => /Next|Close/.test(b.textContent) && !b.disabled)?.click();
     await sleep();

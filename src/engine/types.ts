@@ -89,6 +89,8 @@ export interface Scene {
   update?: (g: Game, s: SceneRuntime, dt: number) => void;
   hotspots: Hotspot[];
   onEnter?: Action;
+  /** A cut-scene place: the hero isn't shown, and the game is never saved here. */
+  transient?: boolean;
 }
 
 export interface Item {

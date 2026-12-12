@@ -199,6 +199,7 @@ const SCENES: Record<string, SceneSound> = {
   archive: { music: 'ghost', ambience: ['drips', 'room'], floor: 'stone' },
   banners: { music: 'lounge', ambience: ['room'], floor: 'tile' },
   memory: { music: 'ghost', ambience: ['wind', 'ghosts'], floor: 'grass' },
+  voyage: { music: 'sea', ambience: ['sea', 'wind', 'gulls', 'creak'], floor: 'wood' },
   ceremony: { music: 'ceremony', ambience: ['crickets', 'crowd'], floor: 'stone' },
 };
 

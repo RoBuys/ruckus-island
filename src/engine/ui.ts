@@ -16,6 +16,7 @@ export class UI {
   private inventory: HTMLElement;
   private dialogue: HTMLElement;
   private speech: HTMLElement;
+  private caption: HTMLElement;
   private narration: HTMLElement;
   private fade: HTMLElement;
   private loading: HTMLElement;
@@ -29,6 +30,7 @@ export class UI {
     this.viewport = el('div', 'viewport', root);
     this.speech = el('div', 'speech', this.viewport);
     this.narration = el('div', 'narration hidden', this.viewport);
+    this.caption = el('div', 'caption hidden', this.viewport);
     this.fade = el('div', 'fade', this.viewport);
     this.loading = el('div', 'loading', this.viewport);
     this.reader = el('div', 'reader hidden', this.viewport);
@@ -54,6 +56,15 @@ export class UI {
     this.inventory = el('div', 'inventory', bottom);
     this.dialogue = el('div', 'dialogue hidden', bottom);
     document.getElementById('sound')?.addEventListener('click', () => onVerb('sound'));
+  }
+
+  showCaption(text: string) {
+    this.caption.textContent = text;
+    this.caption.classList.remove('hidden');
+  }
+
+  hideCaption() {
+    this.caption.classList.add('hidden');
   }
 
   setSound(mode: 'on' | 'sfx' | 'off') {

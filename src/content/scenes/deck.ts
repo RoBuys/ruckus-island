@@ -4,9 +4,14 @@ import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { ALDO, ALDO_CHAR, MOPSY, MOPSY_CHAR, PARROT, QUILL_CHAR, YSALINE, YSALINE_CHAR } from '../characters';
 import { crumb, crumbSpot, DAY, makeParrot, seaAndSky } from '../sets';
+import { sail } from './voyage';
 
 interface Destination {
   label: string;
+  /** Where the caption says we're sailing to (defaults to the label). */
+  place?: string;
+  /** Already done there: Mopsy says so before setting sail. */
+  done?: (g: Game) => boolean;
   when: (g: Game) => boolean;
   go: (g: Game) => Promise<void>;
 }
@@ -17,10 +22,8 @@ const ISLAND_FACE = { x: 0, z: 1 };
 const island = (id: string, name: string, piece: string): Destination => ({
   label: name,
   when: (g) => !!g.flags.crewReady && (!g.flags.robbed || !!g.flags.actThreeDone),
-  go: async (g) => {
-    if (g.flags[piece]) await g.sayAs(MOPSY, `${name} again? We've got what we came for there, Captain. But aye, aye.`);
-    await g.goto(id, ISLAND_ARRIVAL, ISLAND_FACE);
-  },
+  done: (g) => !!g.flags[piece],
+  go: (g) => g.goto(id, ISLAND_ARRIVAL, ISLAND_FACE),
 });
 
 const DESTINATIONS: Destination[] = [
@@ -31,16 +34,19 @@ const DESTINATIONS: Destination[] = [
   island('lostprop', 'Lost Property Atoll', 'gotOath'),
   {
     label: 'The Eternal Palms Club',
+    place: 'the Eternal Palms Club',
     when: (g) => !!g.flags.actThreeDone,
     go: (g) => g.goto('club', { x: -8.6, z: 1.6 }, { x: 0, z: 1.6 }),
   },
   {
     label: "Smarm's floating showroom",
+    place: "Smarm's showroom",
     when: (g) => !!g.flags.actThreeDone && !g.flags.actFourDone,
     go: (g) => startActFour(g),
   },
   {
     label: 'The volcano',
+    place: 'the volcano',
     when: (g) => !!g.flags.knowsArchive && !g.flags.actVDone,
     go: async (g) => {
       if (!g.has('decaf') && !g.flags.shrunk) {
@@ -282,8 +288,11 @@ async function sailTo(g: Game) {
   const labels = options.map((d) => (pieces[d.label] && g.flags[pieces[d.label]] ? `${d.label} ✓` : d.label));
   const pick = await g.choose([...labels, 'Stay on deck']);
   if (pick >= options.length) return;
-  await g.sayAs(MOPSY, 'Aye aye! Hold on to something that isn\'t the sea.');
-  await options[pick].go(g);
+  const dest = options[pick];
+  if (dest.done?.(g)) await g.sayAs(MOPSY, `${dest.label} again? We've got what we came for there, Captain. But aye, aye.`);
+  else await g.sayAs(MOPSY, 'Aye aye! Hold on to something that isn\'t the sea.');
+  await sail(g, dest.place ?? dest.label);
+  await dest.go(g);
 }
 
 /** Mopsy knows where to go next. */

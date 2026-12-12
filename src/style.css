@@ -570,3 +570,23 @@ button {
   font-size: 1.2cqw;
   color: #6a5030;
 }
+
+/* ───────── Captions over cut-scenes ───────── */
+
+.caption {
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  transform: translateX(-50%);
+  color: #f3e6c0;
+  font-size: 2.6cqw;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0.2cqw 0.8cqw #000, 0 0 0.3cqw #000;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+
+.caption.hidden {
+  opacity: 0;
+}

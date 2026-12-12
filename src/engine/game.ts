@@ -81,6 +81,8 @@ export class Game {
   private hoverItem: string | null = null;
   private speech: Speech | null = null;
   private narration: (() => void) | null = null;
+  /** Ends the current pause() early (a click does it). */
+  skip: (() => void) | null = null;
   private inDialogue = false;
   private clock = new THREE.Clock();
   private raycaster = new THREE.Raycaster();
@@ -367,6 +369,21 @@ export class Game {
     return new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   }
 
+  /** Waits, unless the player clicks to skip. Shows an optional caption meanwhile. */
+  pause(seconds: number, caption?: string): Promise<void> {
+    if (caption) this.ui.showCaption(caption);
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.skip = null;
+        this.ui.hideCaption();
+        resolve();
+      };
+      const timer = setTimeout(done, seconds * 1000);
+      this.skip = done;
+    });
+  }
+
   /** An actor of the current scene (or the hero, with id 'hero'). */
   actor(id: string): Actor | undefined {
     return id === 'hero' || id === this.heroId ? this.hero : this.rt.actors.get(id);
@@ -435,6 +452,7 @@ export class Game {
     this.rt = rt;
     this.state.scene = id;
     this.hero.root.scale.setScalar(1);
+    this.hero.root.visible = !def.transient;
     rt.three.add(this.hero.root);
     this.hero.setPosition(at);
     if (faceTo) this.hero.faceTowards(faceTo, true);
@@ -481,6 +499,9 @@ export class Game {
           e.stopPropagation();
         } else if (this.speech) {
           this.endSpeech();
+          e.stopPropagation();
+        } else if (this.skip) {
+          this.skip();
           e.stopPropagation();
         }
       },
@@ -750,7 +771,7 @@ export class Game {
   // ───────────────────────── Save ─────────────────────────
 
   private save() {
-    if (!this.hero) return;
+    if (!this.hero || this.rt?.def.transient) return;
     const p = this.hero.position;
     this.state.x = p.x;
     this.state.z = p.z;
