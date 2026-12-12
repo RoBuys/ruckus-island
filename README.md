@@ -1,13 +1,14 @@
 # Escape from Ruckus Island
 
-![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-e8c46a)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Latest tag](https://img.shields.io/github/v/tag/RoBuys/ruckus-island?label=version&color=e8c46a)](https://github.com/RoBuys/ruckus-island/tags)
+[![License: MIT](https://img.shields.io/github/license/RoBuys/ruckus-island)](LICENSE)
 ![Platform: web browser](https://img.shields.io/badge/platform-web%20browser-4285F4?logo=googlechrome&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-r187-000000?logo=threedotjs&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Language: English](https://img.shields.io/badge/language-English-blue)
 ![Models: CC0](https://img.shields.io/badge/3D%20models-CC0%20Quaternius-2ea44f)
+[![Last commit](https://img.shields.io/github/last-commit/RoBuys/ruckus-island)](https://github.com/RoBuys/ruckus-island/commits/main)
 
 A comic 3D point-and-click adventure that runs in the browser.
 
