@@ -1,4 +1,5 @@
 import './style.css';
+import { inject } from '@vercel/analytics';
 import { BARNABY, MODELS } from './content/characters';
 import { ITEMS } from './content/items';
 import { bureau } from './content/scenes/bureau';
@@ -20,5 +21,8 @@ document.getElementById('menu')?.addEventListener('click', () => game.toggleMenu
 
 // Handy for debugging from the browser console (dev server only).
 if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
+
+// Vercel Web Analytics: page views, no cookies. Does nothing on the local dev server.
+inject();
 
 void game.start();
