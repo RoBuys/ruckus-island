@@ -29,6 +29,7 @@ function door(rt: SceneRuntime, x: number, z: number, w: number, h: number, colo
 /** Port Ruckus town square: the Bureau, the town hall and the Touchy Herring. */
 export const square: Scene = {
   id: 'square',
+  title: 'Town square',
   camera: { position: [0, 4.2, 14.5], target: [0, 2.6, -2], fov: 46, follow: 0.3 },
   walkArea: [
     { x: -11, z: -1.2 },

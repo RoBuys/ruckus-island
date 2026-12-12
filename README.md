@@ -58,7 +58,10 @@ GitHub Pages or Vercel.
 - Click a verb, then an object. For "Use X with Y" / "Give X to Y": verb, item, then target.
 - Right-click = Look at.
 - Click to skip a line of dialogue.
-- Progress is saved automatically in the browser (localStorage). "New game" resets it.
+- **Save / Load** (button next to the verbs, or Esc): 6 save slots with a picture of the scene,
+  plus an autosave after every action. Saves stay in your browser; "Export saves" writes them
+  to a file and "Import saves" brings them back, on another browser or computer.
+  "New game" (in the same menu) starts over.
 
 ## How it's built
 
@@ -81,6 +84,8 @@ src/
     assets.ts      model loading and procedural textures (planks, cobbles, tiles, signs)
     water.ts       sea shader
     ui.ts          HTML interface
+    menu.ts        Save / Load window
+    saves.ts       autosave, save slots, export and import
     types.ts       Scene, Hotspot, Item, DialogueOption
     geometry.ts    walk areas (convex polygons on the ground)
   content/         the game itself

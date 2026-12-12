@@ -16,9 +16,7 @@ const game = new Game({
   hero: BARNABY,
 });
 
-document.getElementById('restart')?.addEventListener('click', () => {
-  if (confirm('Start a new game? Your progress will be lost.')) game.newGame();
-});
+document.getElementById('menu')?.addEventListener('click', () => game.toggleMenu());
 
 // Handy for debugging from the browser console (dev server only).
 if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;

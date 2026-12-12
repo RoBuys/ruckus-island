@@ -36,6 +36,7 @@ export function room(
 /** Inside the Touchy Herring tavern. */
 export const tavern: Scene = {
   id: 'tavern',
+  title: 'The Touchy Herring',
   camera: { position: [0, 3.3, 10], target: [0, 1.5, -1], fov: 46, follow: 0.25 },
   walkArea: [
     { x: -6.1, z: -1.5 },

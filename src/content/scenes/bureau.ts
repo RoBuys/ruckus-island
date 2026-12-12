@@ -8,6 +8,7 @@ import { room } from './tavern';
 /** The Bureau of the Living and Similar. Act I ends here. */
 export const bureau: Scene = {
   id: 'bureau',
+  title: 'Bureau of the Living and Similar',
   camera: { position: [0, 3.2, 9.6], target: [0, 1.6, -1], fov: 46, follow: 0.25 },
   walkArea: [
     { x: -5.6, z: -0.9 },

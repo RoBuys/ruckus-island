@@ -21,7 +21,7 @@ export class UI {
   private loading: HTMLElement;
   private iconCache = new Map<string, string>();
 
-  constructor(root: HTMLElement, onVerb: (v: Verb) => void) {
+  constructor(root: HTMLElement, onVerb: (v: Verb | 'menu') => void) {
     root.innerHTML = '';
     this.viewport = el('div', 'viewport', root);
     this.speech = el('div', 'speech', this.viewport);
@@ -40,6 +40,10 @@ export class UI {
       b.addEventListener('click', () => onVerb(v.id));
       this.verbButtons.set(v.id, b);
     }
+    const menu = el('button', 'verb menu-verb', this.verbBox);
+    menu.textContent = '☰ Save / Load';
+    menu.title = 'Save or load a game (Esc)';
+    menu.addEventListener('click', () => onVerb('menu'));
     this.inventory = el('div', 'inventory', bottom);
     this.dialogue = el('div', 'dialogue hidden', bottom);
   }

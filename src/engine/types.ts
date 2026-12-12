@@ -69,6 +69,8 @@ export interface Hotspot {
 
 export interface Scene {
   id: string;
+  /** Place name shown in the save menu. */
+  title: string;
   camera: CameraSpec;
   /** Convex polygon the hero can walk in, on the ground plane. */
   walkArea: Point[];

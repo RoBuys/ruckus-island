@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Actor } from './actor';
 import { loadModels } from './assets';
+import { Menu } from './menu';
+import { SaveStore, savedPoint, type SaveData } from './saves';
 import { clampToPolygon } from './geometry';
 import { SceneRuntime } from './runtime';
 import { UI } from './ui';
@@ -18,7 +20,6 @@ import {
   type Verb,
 } from './types';
 
-const SAVE_KEY = 'ruckus-island-save-v2';
 const MAX_OPTIONS = 5;
 
 const DEFAULT_LINES: Record<Verb, string[]> = {
@@ -30,15 +31,6 @@ const DEFAULT_LINES: Record<Verb, string[]> = {
   give: ["I'd rather keep it."],
   open: ["It doesn't open.", "There's nothing to open."],
 };
-
-interface SaveData {
-  scene: string;
-  x: number;
-  z: number;
-  heading: number;
-  inventory: string[];
-  flags: Record<string, boolean>;
-}
 
 export interface GameConfig {
   root: HTMLElement;
@@ -64,6 +56,9 @@ export class Game {
   private rt!: SceneRuntime;
   private hero!: Actor;
   private state: SaveData;
+  private store: SaveStore;
+  private hadSave: boolean;
+  private menu!: Menu;
 
   private busy = 0;
   private verb: Verb = 'walk';
@@ -83,7 +78,9 @@ export class Game {
   constructor(private config: GameConfig) {
     for (const s of config.scenes) this.scenes.set(s.id, s);
     for (const i of config.items) this.items.set(i.id, i);
-    this.state = this.load() ?? {
+    this.store = new SaveStore((id) => this.scenes.has(id));
+    this.hadSave = !!this.store.readAutosave();
+    this.state = this.store.readAutosave() ?? {
       scene: config.start.scene,
       x: config.start.at.x,
       z: config.start.at.z,
@@ -92,10 +89,15 @@ export class Game {
       flags: {},
     };
     this.ui = new UI(config.root, (v) => {
-      if (this.busy) return;
+      if (v === 'menu') {
+        this.menu.toggle();
+        return;
+      }
+      if (this.busy || this.menu.open) return;
       this.verb = v;
       this.pendingItem = null;
     });
+    this.menu = this.createMenu();
   }
 
   async start() {
@@ -106,7 +108,7 @@ export class Game {
     const startAt = { x: this.state.x, z: this.state.z };
     this.enterScene(this.state.scene, startAt);
     this.hero.setHeading(this.state.heading, true);
-    if (!this.load() && this.config.start.faceTo) this.hero.faceTowards(this.config.start.faceTo, true);
+    if (!this.hadSave && this.config.start.faceTo) this.hero.faceTowards(this.config.start.faceTo, true);
 
     this.bindInput();
     this.ui.setLoading(null);
@@ -117,8 +119,94 @@ export class Game {
   }
 
   newGame() {
-    localStorage.removeItem(SAVE_KEY);
+    this.store.clearAutosave();
     location.reload();
+  }
+
+  /** Opens or closes the Save / Load window. */
+  toggleMenu() {
+    this.menu.toggle();
+  }
+
+  private createMenu() {
+    return new Menu(this.ui.viewport, {
+      canSave: () => this.busy === 0 && !this.inDialogue && !!this.hero,
+      slots: () => this.store.slots(),
+      autosave: () => {
+        const s = this.store.readAutosave();
+        return s ? { place: this.scenes.get(s.scene)!.title } : null;
+      },
+      save: (i) => {
+        this.save();
+        this.store.saveSlot(i, {
+          savedAt: Date.now(),
+          place: this.rt.def.title,
+          thumb: this.thumbnail(),
+          state: structuredClone(this.state),
+        });
+        this.menu.setStatus(`Saved in slot ${i + 1}.`);
+        this.menu.render();
+      },
+      load: (i) => {
+        const slot = this.store.slots()[i];
+        if (slot) void this.restore(slot.state);
+      },
+      loadAutosave: () => {
+        const s = this.store.readAutosave();
+        if (s) void this.restore(s);
+      },
+      remove: (i) => this.store.deleteSlot(i),
+      exportFile: () => {
+        const blob = new Blob([this.store.exportText()], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ruckus-island-saves-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        this.menu.setStatus('Saves exported. Use "Import" on another browser or computer to bring them back.');
+      },
+      importFile: async (file) => {
+        if (file.size > 5_000_000) throw new Error('That file is too big to be a save file.');
+        const count = this.store.importText(await file.text());
+        return `Imported ${count} saved game${count > 1 ? 's' : ''}.`;
+      },
+      newGame: () => this.newGame(),
+      onClose: () => {},
+    });
+  }
+
+  /** A small picture of the current view for the save slot. */
+  private thumbnail(): string {
+    try {
+      this.world.render();
+      const c = document.createElement('canvas');
+      c.width = 192;
+      c.height = 108;
+      c.getContext('2d')!.drawImage(this.world.canvas, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.75);
+    } catch {
+      return '';
+    }
+  }
+
+  /** Puts the game back in a saved state. */
+  private async restore(data: SaveData) {
+    if (this.busy || this.inDialogue) return;
+    this.menu.close();
+    this.busy++;
+    this.ui.setFade(1, 300);
+    await this.wait(0.31);
+    this.state = structuredClone(data);
+    this.verb = 'walk';
+    this.pendingItem = null;
+    this.hero.stop();
+    this.enterScene(this.state.scene, savedPoint(this.state));
+    this.hero.setHeading(this.state.heading, true);
+    this.save();
+    this.ui.setFade(0, 500);
+    this.busy--;
+    const onEnter = this.rt.def.onEnter;
+    if (onEnter) void this.run(onEnter);
   }
 
   // ───────────────────────── Scripting API (used by content) ─────────────────────────
@@ -247,9 +335,13 @@ export class Game {
 
   private bindInput() {
     // Clicking anywhere skips the current line or caption.
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.menu.toggle();
+    });
     window.addEventListener(
       'pointerdown',
       (e) => {
+        if (this.menu.open) return;
         if (this.narration) {
           const n = this.narration;
           this.narration = null;
@@ -298,7 +390,7 @@ export class Game {
   }
 
   private onSceneClick(e: PointerEvent) {
-    if (this.busy || this.inDialogue) return;
+    if (this.busy || this.inDialogue || this.menu.open) return;
     const right = e.button === 2;
     const h = this.hotspotUnderPointer(e);
     if (h) {
@@ -317,7 +409,7 @@ export class Game {
   }
 
   private onItemClick(id: string, right: boolean) {
-    if (this.busy) return;
+    if (this.busy || this.menu.open) return;
     const verb = right ? 'look' : this.verb;
     const pending = this.pendingItem;
     if (pending && pending !== id && !right) {
@@ -463,6 +555,7 @@ export class Game {
 
   /** Advances the game by dt seconds (also used by tests to run without a visible page). */
   tick(dt: number) {
+    if (this.menu.open) dt = 0; // the world holds still while the menu is open
     this.time += dt;
     if (this.speech && this.time >= this.speech.until) this.endSpeech();
 
@@ -511,18 +604,7 @@ export class Game {
     this.state.x = p.x;
     this.state.z = p.z;
     this.state.heading = this.hero.getHeading();
-    localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
-  }
-
-  private load(): SaveData | null {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      const data = JSON.parse(raw) as SaveData;
-      return this.scenes.has(data.scene) ? data : null;
-    } catch {
-      return null;
-    }
+    this.store.writeAutosave(this.state);
   }
 }
 

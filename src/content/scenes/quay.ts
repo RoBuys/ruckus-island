@@ -13,6 +13,7 @@ const DOCK_BACK = -2.4;
 /** Port Ruckus quay at sunset: the prologue and the start of Act I. */
 export const quay: Scene = {
   id: 'quay',
+  title: 'Port Ruckus quay',
   camera: { position: [0, 3.4, 12.5], target: [0, 1.3, 0], fov: 38, follow: 0.35 },
   walkArea: [
     { x: -10, z: 0.2 },
