@@ -179,6 +179,8 @@ export class SceneRuntime {
     sunIntensity: number;
     hemiSky: number;
     hemiGround: number;
+    /** Fill light from sky and ground (default 0.6). */
+    hemiIntensity?: number;
     fog: number;
     fogDensity: number;
     exposure: number;
@@ -239,7 +241,7 @@ export class SceneRuntime {
     sun.shadow.radius = 3;
     this.add(sun);
     this.add(sun.target);
-    this.add(new THREE.HemisphereLight(opts.hemiSky, opts.hemiGround, 0.6));
+    this.add(new THREE.HemisphereLight(opts.hemiSky, opts.hemiGround, opts.hemiIntensity ?? 0.6));
     return sunDir;
   }
 

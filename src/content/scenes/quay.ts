@@ -24,14 +24,16 @@ export const quay: Scene = {
 
   build(rt) {
     const sunDir = rt.outdoor({
-      sunElevation: 7,
-      sunAzimuth: 152,
-      sunColor: 0xffb070,
-      sunIntensity: 3.2,
-      hemiSky: 0x9fb8ff,
-      hemiGround: 0x6a4020,
-      fog: 0xd9906a,
-      fogDensity: 0.006,
+      // Low sun off to the right, out of frame: warm side light and long shadows without glare.
+      sunElevation: 9,
+      sunAzimuth: 128,
+      sunColor: 0xffb880,
+      sunIntensity: 2.3,
+      hemiSky: 0xa8bcff,
+      hemiGround: 0x7a5030,
+      hemiIntensity: 0.9,
+      fog: 0xc89a80,
+      fogDensity: 0.0035,
       exposure: 0.55,
       turbidity: 7,
       rayleigh: 2.8,
