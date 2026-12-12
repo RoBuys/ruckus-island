@@ -24,7 +24,7 @@ export class UI {
   private reader: HTMLElement;
   private invPage = 0;
 
-  constructor(root: HTMLElement, onVerb: (v: Verb | 'menu' | 'switch') => void) {
+  constructor(root: HTMLElement, onVerb: (v: Verb | 'menu' | 'switch' | 'sound') => void) {
     root.innerHTML = '';
     this.viewport = el('div', 'viewport', root);
     this.speech = el('div', 'speech', this.viewport);
@@ -53,6 +53,12 @@ export class UI {
     this.switchButton.addEventListener('click', () => onVerb('switch'));
     this.inventory = el('div', 'inventory', bottom);
     this.dialogue = el('div', 'dialogue hidden', bottom);
+    document.getElementById('sound')?.addEventListener('click', () => onVerb('sound'));
+  }
+
+  setSound(mode: 'on' | 'sfx' | 'off') {
+    const b = document.getElementById('sound');
+    if (b) b.textContent = { on: '♪ Sound on', sfx: '♪ Music off', off: '♪ Silent' }[mode];
   }
 
   setLoading(fraction: number | null) {

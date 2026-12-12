@@ -230,6 +230,7 @@ async function slipPage(g: Game) {
   await g.narrate("While Smarm waves at the crowd, Barnaby slips Ursula's page into the contract. Page 601.");
   await g.sayAs(SMARM, 'And now, at two minutes to midnight, without further ado...');
   await g.say('Are you sure you don\'t want to read it first?');
+  g.audio.sfx('stamp');
   await g.sayAs(SMARM, "Read it? I've never read anything in my life! That's what notaries are for. *STAMP*");
   await g.gesture('smarm', 'Punch');
   await g.sayAs(SMARM, 'The archipelago is MINE!');
@@ -294,6 +295,7 @@ export async function stampTheCertificate(g: Game) {
 
 async function finale(g: Game) {
   await g.say('Great Stamp, I have read every word. Please cancel my death.');
+  g.audio.sfx('stamp');
   await g.narrate('Barnaby presses the Great Stamp onto his death certificate.\n\nThe square goes silent. A light. A hum. A single word appears in red: CANCELLED.');
   g.removeItem('certificate');
   await g.gesture('hero', 'Jump');

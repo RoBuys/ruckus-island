@@ -18,6 +18,7 @@ import { sighs } from './content/scenes/sighs';
 import { square } from './content/scenes/square';
 import { tavern } from './content/scenes/tavern';
 import { townhall } from './content/scenes/townhall';
+import { THEMES, VOICES, sceneSound } from './content/sound';
 import { SELF } from './content/self';
 import { Game } from './engine/game';
 
@@ -29,6 +30,7 @@ const game = new Game({
   start: { scene: 'quay', at: { x: -3.2, z: 2.6 }, faceTo: { x: -1.2, z: 2.6 } },
   heroes: { barnaby: BARNABY, ysaline: YSALINE_CHAR },
   self: SELF,
+  sound: { themes: THEMES, voices: VOICES, scene: sceneSound },
 });
 
 document.getElementById('menu')?.addEventListener('click', () => game.toggleMenu());

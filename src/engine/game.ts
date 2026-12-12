@@ -6,6 +6,8 @@ import { SaveStore, savedPoint, type SaveData } from './saves';
 import { clampToPolygon } from './geometry';
 import { SceneRuntime } from './runtime';
 import { UI } from './ui';
+import { AudioEngine, type SceneSound, type Voice } from './audio';
+import type { Theme } from './music';
 import { World } from './world';
 import {
   VERBS,
@@ -42,6 +44,12 @@ export interface GameConfig {
   heroes: Record<string, CharacterSpec>;
   /** What clicking on the player's own character does. */
   self?: Hotspot;
+  sound?: {
+    themes: Record<string, Theme>;
+    voices: Record<string, Voice>;
+    /** Music, ambience and floor for the current scene (checked again as the story moves on). */
+    scene: (g: Game) => SceneSound;
+  };
 }
 
 interface Speech {
@@ -63,6 +71,8 @@ export class Game {
   private store: SaveStore;
   private hadSave: boolean;
   private menu!: Menu;
+  readonly audio: AudioEngine;
+  private soundCheck = 0;
 
   private busy = 0;
   private verb: Verb = 'walk';
@@ -94,7 +104,13 @@ export class Game {
       hero: Object.keys(config.heroes)[0],
     };
     this.state.hero ??= Object.keys(config.heroes)[0];
+    this.audio = new AudioEngine(config.sound?.themes ?? {}, config.sound?.voices ?? {});
     this.ui = new UI(config.root, (v) => {
+      this.audio.sfx('click');
+      if (v === 'sound') {
+        this.cycleSound();
+        return;
+      }
       if (v === 'menu') {
         this.menu.toggle();
         return;
@@ -121,6 +137,7 @@ export class Game {
     if (!this.hadSave && this.config.start.faceTo) this.hero.faceTowards(this.config.start.faceTo, true);
 
     this.bindInput();
+    this.ui.setSound(this.audio.mode);
     this.ui.setLoading(null);
     this.ui.setFade(0, 900);
     this.loop();
@@ -234,7 +251,10 @@ export class Game {
 
   addItem(item: string) {
     if (!this.items.has(item)) throw new Error(`Unknown item ${item}`);
-    if (!this.has(item)) this.state.inventory.push(item);
+    if (!this.has(item)) {
+      this.state.inventory.push(item);
+      this.audio.sfx('pickup');
+    }
     this.save();
   }
 
@@ -333,6 +353,7 @@ export class Game {
 
   /** A caption box that waits for a click. */
   narrate(text: string): Promise<void> {
+    this.audio.sfx(/^(Act |Interlude|THE END|ESCAPE FROM)/.test(text) ? 'sting' : 'chime');
     this.ui.showNarration(text);
     return new Promise((resolve) => {
       this.narration = () => {
@@ -363,6 +384,7 @@ export class Game {
   async goto(sceneId: string, at: Point, faceTo?: Point) {
     if (!this.scenes.has(sceneId)) throw new Error(`Unknown scene ${sceneId}`);
     this.ui.setFade(1, 350);
+    this.audio.sfx('whoosh');
     await this.wait(0.36);
     this.enterScene(sceneId, at, faceTo);
     this.save();
@@ -387,6 +409,7 @@ export class Game {
         ),
       );
       this.ui.hideDialogue();
+      this.audio.sfx('click');
       this.inDialogue = false;
       const choice = available[pick];
       if (choice.option.once) this.flags[`dlg:${id}:${choice.index}`] = true;
@@ -417,6 +440,20 @@ export class Game {
     if (faceTo) this.hero.faceTowards(faceTo, true);
     this.world.setRuntime(rt);
     this.hoverHotspot = null;
+    this.updateSound();
+  }
+
+  // ───────────────────────── Sound ─────────────────────────
+
+  private updateSound() {
+    if (this.config.sound) this.audio.setScene(this.config.sound.scene(this));
+  }
+
+  /** Sound on → music off → all off. */
+  private cycleSound() {
+    const next = { on: 'sfx', sfx: 'off', off: 'on' } as const;
+    this.audio.setMode(next[this.audio.mode]);
+    this.ui.setSound(this.audio.mode);
   }
 
   private visibleHotspots(): Hotspot[] {
@@ -428,11 +465,14 @@ export class Game {
   private bindInput() {
     // Clicking anywhere skips the current line or caption.
     window.addEventListener('keydown', (e) => {
+      this.audio.unlock();
       if (e.key === 'Escape') this.menu.toggle();
+      if ((e.key === 'm' || e.key === 'M') && !(e.target instanceof HTMLInputElement)) this.cycleSound();
     });
     window.addEventListener(
       'pointerdown',
       (e) => {
+        this.audio.unlock();
         if (this.menu.open) return;
         if (this.narration) {
           const n = this.narration;
@@ -516,6 +556,7 @@ export class Game {
       this.pendingItem = null;
       if (verb === 'use') {
         const action = this.items.get(pending)?.combine?.[id] ?? this.items.get(id)?.combine?.[pending];
+        if (action) this.audio.sfx('combine');
         void this.run(action ?? ((g) => g.say("That doesn't work.")));
       } else {
         void this.run((g) => g.say("I can't give things to my own pockets."));
@@ -608,6 +649,7 @@ export class Game {
     return new Promise((resolve) => {
       this.speech = { speaker, until: this.time + Math.max(1.8, text.length * 0.07), resolve };
       this.ui.showSpeech(text, speaker.color);
+      this.audio.speak(speaker.id, text);
       this.placeSpeech();
       const actor = this.actor(speaker.id);
       if (actor && !actor.moving && Math.random() < 0.35) void actor.gesture(pick(['Yes', 'Yes', 'Wave', 'No']));
@@ -619,6 +661,7 @@ export class Game {
     if (!s) return;
     this.speech = null;
     this.ui.hideSpeech();
+    this.audio.stopVoice();
     s.resolve();
   }
 
@@ -660,6 +703,13 @@ export class Game {
     if (this.speech && this.time >= this.speech.until) this.endSpeech();
 
     this.hero.update(dt);
+    if (dt > 0) this.audio.footsteps(this.hero.moving, this.hero.root.scale.x);
+    // The story can change a scene's music (the finale): look again now and then
+    this.soundCheck -= dt;
+    if (this.soundCheck < 0) {
+      this.soundCheck = 1;
+      this.updateSound();
+    }
     this.rt.update(dt, this.time);
     this.rt.def.update?.(this, this.rt, dt);
     for (const h of this.rt.def.hotspots) {

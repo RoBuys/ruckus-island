@@ -71,6 +71,7 @@ GitHub Pages or Vercel.
 - **Open** on an inventory item reads it (rules, certificates, contracts); "Use" one item on
   another combines them. Your own character can be a target too ("Use moustache on Barnaby").
 - **⇄** (in Act IV) switches between Barnaby and Ysaline. Each keeps their own place.
+- **♪** (bottom bar) or **M**: sound on, music off, or silent.
 - Documents open in a reader: Next / Previous or the arrow keys, Esc to stop reading.
 - **Save / Load** (button next to the verbs, or Esc): 6 save slots with a picture of the scene,
   plus an autosave after every action. Saves stay in your browser; "Export saves" writes them
@@ -86,7 +87,10 @@ gently panning cameras, in the tradition of classic adventure games:
 - physical sky with clouds, image-based lighting, soft shadows, animated water, flickering lamps,
   fire and dust particles;
 - post-processing: hover outline, bloom, colour grading and vignette;
-- an HTML interface on top: verbs, inventory, dialogue choices, floating speech.
+- an HTML interface on top: verbs, inventory, dialogue choices, floating speech;
+- sound made in the browser with the Web Audio API, no audio files: an original music theme per area,
+  sea, gulls, tavern murmur and other ambience, footsteps that match the floor, and a babbling
+  "voice" for each character.
 
 ```
 src/
@@ -98,6 +102,8 @@ src/
     assets.ts      model loading and procedural textures (planks, cobbles, tiles, signs)
     water.ts       sea shader
     ui.ts          HTML interface
+    audio.ts       sound engine: ambience, effects, footsteps, voices
+    music.ts       music sequencer and synthesised instruments
     menu.ts        Save / Load window
     saves.ts       autosave, save slots, export and import
     types.ts       Scene, Hotspot, Item, DialogueOption
@@ -108,6 +114,7 @@ src/
     self.ts        clicking on your own character
     sets.ts        shared sets: sea and sky moods, islands, jetty, crabs, crumbs
     quests.ts      side quests and the insult duel's lines
+    sound.ts       music themes, character voices, each scene's sound
     props.ts       objects built from shapes (goat, parasol, chairs, lamps)
     scenes/        one file per scene: set, camera, hotspots, puzzles, dialogues
 public/models/     glTF models (CC0)
