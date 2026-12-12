@@ -12,6 +12,8 @@
 
 A comic 3D point-and-click adventure that runs in the browser.
 
+**▶ Play it: https://ruckus-island.vercel.app**
+
 Captain Barnaby Shortrope comes home from his honeymoon to find he is officially dead,
 his house sold as a timeshare, and the whole island next on the list.
 
