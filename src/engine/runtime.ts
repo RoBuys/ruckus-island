@@ -189,6 +189,8 @@ export class SceneRuntime {
     turbidity?: number;
     rayleigh?: number;
     clouds?: number;
+    /** Haze glowing around the sun (default 0.006). */
+    mie?: number;
     shadowBox: [number, number, number, number];
   }): THREE.Vector3 {
     const sunDir = new THREE.Vector3().setFromSphericalCoords(
@@ -202,7 +204,7 @@ export class SceneRuntime {
       const u = sky.material.uniforms;
       u.turbidity.value = opts.turbidity ?? 6;
       u.rayleigh.value = opts.rayleigh ?? 2.5;
-      u.mieCoefficient.value = 0.006;
+      u.mieCoefficient.value = opts.mie ?? 0.006;
       u.mieDirectionalG.value = 0.85;
       u.sunPosition.value.copy(sunDir);
       u.cloudCoverage.value = opts.clouds ?? 0.45;

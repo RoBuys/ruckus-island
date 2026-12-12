@@ -29,22 +29,25 @@ export const quay: Scene = {
       // Low sun off to the right, out of frame: warm side light and long shadows without glare.
       sunElevation: 9,
       sunAzimuth: 128,
-      sunColor: 0xffb880,
-      sunIntensity: 2.3,
-      hemiSky: 0xa8bcff,
-      hemiGround: 0x7a5030,
-      hemiIntensity: 0.9,
-      fog: 0xc89a80,
-      fogDensity: 0.0035,
-      exposure: 0.55,
-      turbidity: 7,
-      rayleigh: 2.8,
-      clouds: 0.4,
+      sunColor: 0xffc49a,
+      sunIntensity: 1.9,
+      hemiSky: 0x9cb0ff,
+      hemiGround: 0x6a4630,
+      hemiIntensity: 0.85,
+      fog: 0x8a7a8e,
+      fogDensity: 0.0014,
+      exposure: 0.46,
+      turbidity: 4,
+      rayleigh: 2.2,
+      mie: 0.003,
+      clouds: 0.45,
       shadowBox: [-14, 14, -10, 8],
     });
+    // A gentle glow on lamps only, not on the whole sky
+    rt.bloom = { strength: 0.2, threshold: 1.4 };
 
     // Sea
-    const water = createWater({ size: 900, deep: 0x123a5c, shallow: 0x2f7a9a, sky: 0xf0a070, sunColor: 0xffc080, sunDirection: sunDir });
+    const water = createWater({ size: 900, deep: 0x0f3352, shallow: 0x266a8a, sky: 0x9a7a90, sunColor: 0xc08a60, sunDirection: sunDir });
     water.mesh.position.set(0, -0.9, -200);
     rt.add(water.mesh);
     rt.onUpdate((_, t) => water.update(t));

@@ -44,18 +44,21 @@ export const square: Scene = {
     rt.outdoor({
       sunElevation: 4,
       sunAzimuth: 135,
-      sunColor: 0xff9a60,
-      sunIntensity: 3.2,
+      sunColor: 0xffae80,
+      sunIntensity: 2.8,
       hemiSky: 0x8a90ff,
       hemiGround: 0x5a3a2a,
-      fog: 0xb07a7a,
-      fogDensity: 0.008,
-      exposure: 0.75,
-      turbidity: 8,
-      rayleigh: 3.2,
+      hemiIntensity: 0.75,
+      fog: 0x7a6670,
+      fogDensity: 0.006,
+      exposure: 0.68,
+      turbidity: 4,
+      rayleigh: 2.4,
+      mie: 0.0025,
       clouds: 0.5,
       shadowBox: [-16, 16, -10, 8],
     });
+    rt.bloom = { strength: 0.25, threshold: 1.2 };
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(160, 90),
