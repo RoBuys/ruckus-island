@@ -127,7 +127,7 @@ export const INVESTOR_CHAR: CharacterSpec = {
   height: 1.8,
   tint: 0xc0e8c8,
   speaker: INVESTOR,
-  wear: () => W.outfit(W.bowler(), W.glasses(-0.1, 0.43, { mono: true, frame: 0xd8b040 })),
+  wear: () => W.bowler(),
 };
 
 export const MODELS = [

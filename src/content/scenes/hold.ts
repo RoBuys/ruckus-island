@@ -6,6 +6,7 @@ import { YSALINE } from '../characters';
 import { animateGoat, lantern, makeGoat } from '../props';
 import { crumb, crumbSpot } from '../sets';
 import { room } from './tavern';
+import { crate, lightShaft, ropeCoil } from '../dressing';
 
 /** Below deck on the floating showroom: Barnaby, packed as luggage, makes chaos upstairs. */
 export const hold: Scene = {
@@ -20,7 +21,7 @@ export const hold: Scene = {
   ],
 
   build(rt) {
-    rt.interior({ background: 0x060406, ambient: 0x6a5040, ambientIntensity: 0.5, exposure: 1.1 });
+    rt.interior({ background: 0x060406, ambient: 0x7a6050, ambientIntensity: 0.75, exposure: 1.2 });
     const wood = new THREE.MeshStandardMaterial({ map: planksTexture('#4a3020', [4, 2], 61), roughness: 0.9 });
     room(rt, { width: 12, depth: 9, height: 3.4, floor: wood, wall: wood, beams: rt.mat(0x2a1a0e) });
 
@@ -82,8 +83,17 @@ export const hold: Scene = {
     rt.add(port);
     rt.tag('porthole', port);
 
-    lantern(rt, [0, 3.0, -0.5], 7, true);
-    lantern(rt, [-4, 2.8, -1.5], 4);
+    lantern(rt, [0, 3.0, -0.5], 9, true);
+    lantern(rt, [-4, 2.8, -1.5], 6);
+    // Daylight through the deck hatch, ropes, barrels and crates
+    rt.box([1.4, 0.06, 1.0], [2.2, 3.38, 1.4], new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0xfff0d0, emissiveIntensity: 1.6 }));
+    lightShaft(rt, [2.2, 3.36, 1.4], [2.6, 0, 2.0], 1.2, 0xfff0d0, 0.14);
+    rt.pointLight(0xfff0d8, 4, 5, [2.4, 1.2, 1.8]);
+    ropeCoil(rt, [5.0, 0, 1.8], 1.0);
+    rt.model('Prop_Barrel', [5.3, 0, 0.2], { rotY: 0.4 });
+    rt.model('Prop_Barrel', [5.0, 0, -0.6], { rotY: 1.4, scale: 0.9 });
+    crate(rt, [-5.3, 0, -1.4], 0.7, 0.2);
+    crate(rt, [-5.2, 0.7, -1.4], 0.5, -0.3, 0x8a6a3a);
 
     crumb(rt, 'crumbY1', [3.6, 0, 2.6]);
     crumb(rt, 'crumbY2', [-2.8, 0, -1.0]);

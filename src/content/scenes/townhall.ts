@@ -7,6 +7,7 @@ import { lantern } from '../props';
 import { chinOption } from '../quests';
 import { crumb, crumbSpot } from '../sets';
 import { room } from './tavern';
+import { painting, pottedPlant, rug, trim } from '../dressing';
 
 const MOODS = [
   { id: 'grumpy', label: 'GRUMPY', file: 'fileGrumpy', color: '#a83a2a', x: -4.6 },
@@ -92,8 +93,13 @@ export const townhall: Scene = {
     }
 
     for (const x of [-3, 3]) {
-      lantern(rt, [x, 3.6, -0.5], 8, x < 0);
+      lantern(rt, [x, 3.6, -0.5], 9, x < 0);
     }
+    trim(rt, { width: 13, depth: 10, height: 4.6 }, 0x3a2414);
+    rug(rt, [0, 0, 1.3], [4.2, 3.0], { field: '#2a4a3a', border: '#1a2a20', pattern: '#d4af37' });
+    painting(rt, [-6.46, 2.6, 0.2], [1.3, 1.0], { rotY: Math.PI / 2, kind: 'sunset', seed: 5 });
+    painting(rt, [6.46, 2.6, 1.0], [1.0, 1.3], { rotY: -Math.PI / 2, kind: 'ship', seed: 6 });
+    pottedPlant(rt, [6.0, 0, -1.2], 1.1);
 
     // Door back to the square
     const door = new THREE.Group();

@@ -17,6 +17,8 @@ export class SceneRuntime {
   exposure = 1;
   /** Glow around bright things: strength and the brightness it starts at. */
   bloom = { strength: 0.35, threshold: 0.88 };
+  /** Colour grade: contrast curve, saturation, vignette and a colour tint. */
+  grade = { contrast: 0.12, saturation: 1.12, vignette: 0.32, tint: [1.04, 1.0, 0.95] as [number, number, number] };
   private updaters: ((dt: number, time: number) => void)[] = [];
 
   constructor(

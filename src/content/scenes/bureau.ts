@@ -6,6 +6,7 @@ import { CLERK, CLERK_CHAR, SLEEPER_CHAR } from '../characters';
 import { chinOption } from '../quests';
 import { crumb, crumbSpot } from '../sets';
 import { room } from './tavern';
+import { painting, pottedPlant, rug, trim } from '../dressing';
 
 /** The Bureau of the Living and Similar. Act I ends here. */
 export const bureau: Scene = {
@@ -20,7 +21,8 @@ export const bureau: Scene = {
   ],
 
   build(rt) {
-    rt.interior({ background: 0x0a0c10, ambient: 0x8a9aa8, ambientIntensity: 0.7, exposure: 1.0 });
+    rt.interior({ background: 0x0a0c10, ambient: 0x9aa4b0, ambientIntensity: 1.0, exposure: 1.2 });
+    rt.grade = { ...rt.grade, tint: [0.98, 1.0, 1.04] };
     room(rt, {
       width: 13,
       depth: 10,
@@ -56,6 +58,13 @@ export const bureau: Scene = {
     rt.tag('stamp', stamp);
 
     rt.sign(['COMPLAINTS FROM THE DECEASED', 'NOT ACCEPTED'], 4.6, [0, 3.45, -4.44], { bg: '#2c3e70', border: '#d4af37' });
+    // A worn runner up to the counter, a cornice, pictures and plants: a bureau that tries
+    trim(rt, { width: 13, depth: 10, height: 4.4 }, 0x3a2a1c);
+    rug(rt, [0, 0, 1.4], [2.2, 4.6], { field: '#6a2a2a', border: '#2a1414', pattern: '#c8a050' });
+    painting(rt, [-6.46, 2.4, -0.6], [1.4, 1.0], { rotY: Math.PI / 2, kind: 'sea', seed: 2 });
+    painting(rt, [6.46, 2.4, 0.4], [1.2, 0.9], { rotY: -Math.PI / 2, kind: 'ship', seed: 3 });
+    pottedPlant(rt, [-6.0, 0, -1.8], 1.1);
+    pottedPlant(rt, [6.0, 0, -2.4], 1.0, 0x5a6a7a);
 
     // Filing cabinets
     const cabinets = new THREE.Group();
@@ -107,7 +116,7 @@ export const bureau: Scene = {
       shade.position.set(x, 3.6, -0.6);
       rt.add(shade);
       rt.cylinder(0.01, 0.01, 0.8, [x, 4.0, -0.6], rt.mat(0x111111));
-      rt.pointLight(0xfff0d0, 9, 10, [x, 3.45, -0.6], { shadow: x < 0, glow: 0.6 });
+      rt.pointLight(0xfff0d0, 13, 11, [x, 3.45, -0.6], { shadow: x < 0, glow: 0.6 });
     }
 
     // Door back to the square, on the right wall

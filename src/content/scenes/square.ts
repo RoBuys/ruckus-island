@@ -6,6 +6,7 @@ import type { Scene } from '../../engine/types';
 import { CONSTABLE, CONSTABLE_CHAR, PARKED_GOAT } from '../characters';
 import { animateGoat, lampPost, makeGoat } from '../props';
 import { chinOption, dishCount, dishHandlers, DISH_TOTAL, feedConstable } from '../quests';
+import { bunting, crate, pottedPlant } from '../dressing';
 import { crumb, crumbSpot } from '../sets';
 
 /** Places a model with its base on the ground and its front face at z = front. Returns its bounds. */
@@ -48,10 +49,10 @@ export const square: Scene = {
       sunIntensity: 2.8,
       hemiSky: 0x8a90ff,
       hemiGround: 0x5a3a2a,
-      hemiIntensity: 0.75,
+      hemiIntensity: 1.05,
       fog: 0x7a6670,
       fogDensity: 0.006,
-      exposure: 0.68,
+      exposure: 0.74,
       turbidity: 4,
       rayleigh: 2.4,
       mie: 0.0025,
@@ -136,6 +137,16 @@ export const square: Scene = {
     rt.actor('constable', CONSTABLE_CHAR, { x: 3.4, z: -1.6 }, { x: 0, z: 6 });
 
     // Life on the square
+    // Bunting across the square, flowers by the doors, a few crates
+    bunting(rt, [-4.6, 3.3, -2.6], [5.4, 3.3, -2.6], undefined, 0.9);
+    bunting(rt, [-10.4, 4.4, -3.8], [-4.6, 3.3, -2.6], [0xf4f0e0, 0x3a7ac8], 0.5);
+    bunting(rt, [5.4, 3.3, -2.6], [9.0, 4.6, -3.8], [0xc83a3a, 0xf0c040], 0.5);
+    pottedPlant(rt, [-6.6, 0, -3.0], 1.0);
+    pottedPlant(rt, [2.2, 0, -3.4], 0.9, 0x3a6ac8);
+    pottedPlant(rt, [-2.2, 0, -3.4], 0.9, 0x3a6ac8);
+    pottedPlant(rt, [9.6, 0, -3.0], 1.1);
+    crate(rt, [7.6, 0, -2.6], 0.6, 0.4);
+    crate(rt, [-10.2, 0, -2.4], 0.7, -0.2);
     lampPost(rt, [-4.6, 0, -2.6], 3.2);
     lampPost(rt, [5.4, 0, -2.6], 3.2);
     rt.model('Environment_PalmTree_1', [-12.5, 0, 1], { rotY: 1.1, scale: 1.5 });

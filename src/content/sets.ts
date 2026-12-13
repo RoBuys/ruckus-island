@@ -4,6 +4,7 @@ import { planksTexture } from '../engine/assets';
 import type { Game } from '../engine/game';
 import type { SceneRuntime } from '../engine/runtime';
 import type { Hotspot, Point, Vec3 } from '../engine/types';
+import { distantIslands, sandTexture, scatterBeach, surf } from './dressing';
 import { createWater } from '../engine/water';
 
 /** Reusable pieces for building places quickly. */
@@ -89,14 +90,23 @@ export function seaAndSky(rt: SceneRuntime, mood: SkyMood, shadowBox: [number, n
   return sun;
 }
 
-/** A sandy island: a flat beach with soft edges, palms and rocks. */
-export function beach(rt: SceneRuntime, opts: { width: number; depth: number; z?: number; color?: number; palms?: Vec3[]; rocks?: Vec3[] }) {
-  const sand = rt.mat(opts.color ?? 0xe2c890, { roughness: 1 });
-  const g = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.15, 1, 48), sand);
+/** A sandy island: a beach with wet edges and surf, shells, grass and driftwood, palms and rocks. */
+export function beach(
+  rt: SceneRuntime,
+  opts: { width: number; depth: number; z?: number; color?: number; palms?: Vec3[]; rocks?: Vec3[]; seed?: number; avoid?: [number, number, number][]; grass?: number; grassColor?: number },
+) {
+  const color = opts.color ?? 0xe2c890;
+  const z = opts.z ?? -2;
+  const top = new THREE.MeshStandardMaterial({ map: sandTexture(color, opts.seed ?? 1), roughness: 1 });
+  const side = rt.mat(new THREE.Color(color).offsetHSL(0.01, -0.08, -0.1).getHex(), { roughness: 0.9 });
+  const g = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.15, 1, 96), [side, top, side]);
   g.scale.set(opts.width / 2, 0.6, opts.depth / 2);
-  g.position.set(0, -0.3, opts.z ?? -2);
+  g.position.set(0, -0.3, z);
   g.receiveShadow = true;
   rt.add(g);
+  surf(rt, { width: opts.width, depth: opts.depth, z, y: -0.6 });
+  scatterBeach(rt, { width: opts.width, depth: opts.depth, z, seed: opts.seed, avoid: opts.avoid, grass: opts.grass, grassColor: opts.grassColor });
+  distantIslands(rt, opts.seed ?? 1);
   for (const [x, y, z] of opts.palms ?? []) rt.model(x > 0 ? 'Environment_PalmTree_1' : 'Environment_PalmTree_2', [x, y, z], { rotY: x * 1.7, scale: 1.3 });
   for (const [x, y, z] of opts.rocks ?? []) rt.model('Environment_Rock_2', [x, y, z], { rotY: z * 2.1, scale: 1.1 });
 }
@@ -334,9 +344,15 @@ async function takeCrumb(g: Game, id: string) {
 }
 
 /** The usual island layout: sky, sea, a beach, the jetty and the Second Wind on the left. */
-export function island(rt: SceneRuntime, mood: SkyMood, opts: { sand?: number; palms?: Vec3[]; rocks?: Vec3[] } = {}) {
+export function island(
+  rt: SceneRuntime,
+  mood: SkyMood,
+  opts: { sand?: number; palms?: Vec3[]; rocks?: Vec3[]; seed?: number; avoid?: [number, number, number][]; grass?: number; grassColor?: number } = {},
+) {
   seaAndSky(rt, mood);
-  beach(rt, { width: 26, depth: 13, z: -2, color: opts.sand, palms: opts.palms, rocks: opts.rocks });
+  // Keep the jetty end and the walk to it clear
+  const avoid: [number, number, number][] = [[-9, 2, 2.2], ...(opts.avoid ?? [])];
+  beach(rt, { width: 26, depth: 13, z: -2, color: opts.sand, palms: opts.palms, rocks: opts.rocks, seed: opts.seed, avoid, grass: opts.grass, grassColor: opts.grassColor });
   jetty(rt);
 }
 

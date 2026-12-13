@@ -4,6 +4,7 @@ import type { Scene } from '../../engine/types';
 import { BASIL } from '../characters';
 import { BASIL_POEMS, bottle, readFlyer } from '../lore';
 import { chinOption } from '../quests';
+import { flowers } from '../dressing';
 import { animateOctopus, boatHotspot, crumb, crumbSpot, DAY, island, ISLAND_CAMERA, ISLAND_WALK, makeOctopus, pieceFound } from '../sets';
 
 /** Isle of Sighs: Basil, a giant octopus poet who cannot cry. The ink of the Great Stamp. */
@@ -17,7 +18,12 @@ export const sighs: Scene = {
     island(rt, { ...DAY, fog: 0xc8b8e8, fogDensity: 0.0018, hemiSky: 0xc0a8ff, sunColor: 0xffe0f0 }, {
       palms: [[7.5, 0, -5], [-4.5, 0, -6.5]],
       rocks: [[8.5, 0, 0.5]],
+      seed: 2,
+      avoid: [[1.2, -3.4, 4.5]],
+      grassColor: 0x8aa058,
     });
+    flowers(rt, [-3.2, 0, -5.6], [2.4, 1.2], 26, [0xf08ac0, 0xffffff, 0xc06ad0], 6);
+    flowers(rt, [6.4, 0, -4.2], [2.0, 1.4], 22, [0xf08ac0, 0xffc0d8, 0xc06ad0], 7);
 
     // A lagoon at the back, with Basil
     const lagoon = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40), new THREE.MeshStandardMaterial({ color: 0x2a6a8a, roughness: 0.15, metalness: 0.2 }));

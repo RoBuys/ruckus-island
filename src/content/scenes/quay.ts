@@ -6,6 +6,7 @@ import type { Scene } from '../../engine/types';
 import { createWater } from '../../engine/water';
 import { ALDO, ALDO_CHAR, GAFFER, GAFFER_CHAR, GOAT, GUSTAVE, MOPSY, MOPSY_CHAR, STATUE_CHAR, YSALINE, YSALINE_CHAR } from '../characters';
 import { animateGoat, lampPost, makeGoat, makeParasol } from '../props';
+import { bollard, crate, lobsterPot, ropeCoil, stringLights } from '../dressing';
 import { animateCrab, crumb, crumbSpot, CRUMB_TOTAL, makeCrab } from '../sets';
 import { chinCount, CHIN_NEEDED } from '../quests';
 
@@ -94,6 +95,16 @@ export const quay: Scene = {
     rt.model('Prop_Bucket_Fishes', [2.2, 0, -1.6], { rotY: -0.4, tag: 'fishBucket' });
     rt.model('Prop_Anchor', [-3.8, 0, -1.6], { rotY: 0.3 });
     rt.model('Prop_Chest_Closed', [9.6, 0, 1.6], { rotY: -1.2 });
+    // The front edge of the quay: mooring posts, coiled ropes, crates and pots
+    for (const x of [-6.2, 0.8, 7.4]) bollard(rt, [x, 0, DOCK_FRONT - 0.35]);
+    ropeCoil(rt, [-5.4, 0, DOCK_FRONT - 0.45], 1.1);
+    ropeCoil(rt, [1.6, 0, DOCK_FRONT - 0.4], 0.9);
+    crate(rt, [4.6, 0, DOCK_FRONT - 0.5], 0.7, 0.2);
+    crate(rt, [5.3, 0, DOCK_FRONT - 0.45], 0.55, -0.3, 0x8a6a3a);
+    crate(rt, [4.8, 0.7, DOCK_FRONT - 0.5], 0.5, 0.6, 0xa88a5a);
+    lobsterPot(rt, [-2.6, 0, DOCK_FRONT - 0.5], 0.3);
+    lobsterPot(rt, [-1.9, 0, DOCK_FRONT - 0.4], -0.5);
+    stringLights(rt, [-4.5, 3.1, -1.9], [5.5, 3.1, -1.9], { droop: 0.9, lights: 0 });
     lampPost(rt, [-4.5, 0, -1.9]);
     lampPost(rt, [5.5, 0, -1.9]);
 

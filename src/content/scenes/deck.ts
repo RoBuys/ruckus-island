@@ -5,6 +5,7 @@ import type { Scene } from '../../engine/types';
 import { ALDO, ALDO_CHAR, MOPSY, MOPSY_CHAR, PARROT, QUILL_CHAR, YSALINE, YSALINE_CHAR } from '../characters';
 import { crumb, crumbSpot, DAY, makeParrot, seaAndSky } from '../sets';
 import { sail } from './voyage';
+import { sailTexture } from '../dressing';
 
 interface Destination {
   label: string;
@@ -98,7 +99,7 @@ export const deck: Scene = {
 
     // Mast and sails
     rt.cylinder(0.22, 0.28, 11, [0.6, 5.5, -1.8], rt.mat(0x6a4426));
-    const sailMat = new THREE.MeshStandardMaterial({ color: 0xd8c8a8, side: THREE.DoubleSide, roughness: 1 });
+    const sailMat = new THREE.MeshStandardMaterial({ map: sailTexture(), side: THREE.DoubleSide, roughness: 1 });
     const sail = new THREE.Mesh(new THREE.PlaneGeometry(5, 4.4, 10, 6), sailMat);
     sail.position.set(0.6, 6.4, -1.6);
     rt.add(sail);

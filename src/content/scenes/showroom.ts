@@ -5,6 +5,7 @@ import type { Scene } from '../../engine/types';
 import { INVESTOR, INVESTOR_CHAR, SMARM, SMARM_CHAR } from '../characters';
 import { crumb, crumbSpot } from '../sets';
 import { room } from './tavern';
+import { painting, pottedPlant, rug, trim } from '../dressing';
 
 const FLATS = [
   {
@@ -46,6 +47,29 @@ export const showroom: Scene = {
       wall: new THREE.MeshStandardMaterial({ map: plasterTexture('#f0d8e4', [3, 1]), roughness: 0.6 }),
     });
     rt.sign(['SMARM LUXURY LIVING', 'You deserve better. Sign here.'], 4.6, [0, 3.6, -4.44], { bg: '#fff4d8', fg: '#a83a2a', border: '#d4af37' });
+    // Gold everywhere, a chandelier, a plush rug, palms in pots and a spotlight on each model
+    trim(rt, { width: 13, depth: 10, height: 4.4 }, 0xd4af37);
+    rug(rt, [0, 0, 1.2], [5.4, 3.2], { field: '#c84a7a', border: '#7a1a3a', pattern: '#f0d070' });
+    painting(rt, [-6.46, 2.5, 0.4], [1.4, 1.0], { rotY: Math.PI / 2, kind: 'sunset', seed: 11, frame: 0xd4af37 });
+    pottedPlant(rt, [-6.0, 0, -3.9], 1.3, 0xf0f0f0);
+    pottedPlant(rt, [5.9, 0, -3.9], 1.3, 0xf0f0f0);
+    const chandelier = new THREE.Group();
+    const gold = rt.mat(0xd4af37, { metalness: 0.9, roughness: 0.25 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.04, 8, 32), gold);
+    ring.rotation.x = Math.PI / 2;
+    chandelier.add(ring);
+    rt.cylinder(0.02, 0.02, 0.8, [0, 0.4, 0], gold, { parent: chandelier });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffe0b0, emissiveIntensity: 1.4 }));
+      bulb.position.set(Math.cos(a) * 0.7, 0.08, Math.sin(a) * 0.7);
+      chandelier.add(bulb);
+    }
+    chandelier.position.set(0, 3.5, 0.2);
+    rt.add(chandelier);
+    rt.pointLight(0xffe8c8, 4, 8, [0, 3.2, 0.2]);
+    rt.bloom = { strength: 0.22, threshold: 1.2 };
+    for (const x of [-4.2, -1.6, 3.8]) rt.pointLight(0xfff4e0, 3, 3, [x, 2.6, -3.0]);
 
     // Three hideous model flats on plinths
     const models: [number, number][] = [

@@ -6,12 +6,14 @@ import type { CharacterSpec, Point } from './types';
 const WALK_SPEED = 1.7; // metres per second
 
 /** Top of the skull for each model, as a fraction of its height, and how far forward it is (m). */
-const HEAD_TOP: Record<string, [number, number]> = {
+/** Top of each model's head, as a fraction of its height; how far forward it is; and how much it slopes. */
+const HEAD_TOP: Record<string, [number, number, number?]> = {
   Characters_Captain_Barbarossa: [0.89, 0],
   Characters_Anne: [0.99, 0],
   Characters_Henry: [0.98, 0],
   Characters_Mako: [0.95, 0],
-  Characters_Sharky: [0.88, 0],
+  // The shark costume's head rises towards the snout: the hat sits on the slope
+  Characters_Sharky: [0.935, 0.12, -0.45],
 };
 const TURN_SPEED = 10; // radians per second
 
@@ -77,11 +79,12 @@ export class Actor {
   private dress(model: THREE.Object3D, spec: CharacterSpec) {
     const head = model.getObjectByName('Head');
     if (!head) return;
-    const [top, front] = HEAD_TOP[spec.model] ?? [0.96, 0];
+    const [top, front, slope = 0] = HEAD_TOP[spec.model] ?? [0.96, 0];
     const item = spec.wear!();
     const k = spec.height / 1.8;
     item.scale.multiplyScalar(k);
     item.position.set(0, top * spec.height, front * k);
+    item.rotation.x = slope;
     this.root.add(item);
     this.root.updateMatrixWorld(true);
     head.attach(item);

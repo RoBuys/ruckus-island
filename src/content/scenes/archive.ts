@@ -4,8 +4,9 @@ import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { MORVAN, MORVAN_CHAR, THISTLE, THISTLE_CHAR } from '../characters';
 import { lantern } from '../props';
-import { crumb, crumbSpot, DUSK, ghostify, seaAndSky } from '../sets';
+import { crumb, crumbSpot, DUSK, ghostify, hut, seaAndSky } from '../sets';
 import { room } from './tavern';
+import { fence, flowers, grassTexture, trim } from '../dressing';
 
 /** Act V, part 1: the Corridor of Small Print, beneath the volcano. */
 export const archive: Scene = {
@@ -28,6 +29,7 @@ export const archive: Scene = {
       floor: new THREE.MeshStandardMaterial({ map: tilesTexture('#3a2a22', '#2a1e18', [6, 4]), roughness: 0.9 }),
       wall: new THREE.MeshStandardMaterial({ map: plasterTexture('#4a3428', [3, 1]), roughness: 1 }),
     });
+    trim(rt, { width: 12, depth: 9, height: 4.2 }, 0x2a1a10);
     // A wall of small print, top to bottom
     const lines: string[] = [];
     for (let i = 0; i < 14; i++) lines.push('*subject to terms · not valid on weekdays · conditions apply · see overleaf · void where read ·');
@@ -111,6 +113,7 @@ export const banners: Scene = {
       floor: new THREE.MeshStandardMaterial({ map: tilesTexture('#2a2e3a', '#22252e', [6, 4]), roughness: 0.6 }),
       wall: new THREE.MeshStandardMaterial({ color: 0x1a1e28, roughness: 0.9 }),
     });
+    trim(rt, { width: 12, depth: 9, height: 4.6 }, 0x2a2a3a);
     // Giant banners
     rt.sign(['WE VALUE YOUR PRIVACY', 'We and our 4,012 partners would like to', 'store cookies on your soul.'], 6.6, [0, 3.0, -3.94], {
       bg: '#ffffff',
@@ -211,12 +214,23 @@ export const memory: Scene = {
   ],
 
   build(rt) {
-    seaAndSky(rt, { ...DUSK, fog: 0xb0a0d0, fogDensity: 0.01, exposure: 0.7, sunColor: 0xd0c0ff }, [-12, 12, -10, 8]);
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), rt.mat(0x6a9a5a, { roughness: 1 }));
+    seaAndSky(rt, { ...DUSK, sunElevation: 18, fog: 0xd8c8e0, fogDensity: 0.006, exposure: 0.9, sunColor: 0xfff0d8, hemiIntensity: 1.2 }, [-12, 12, -10, 8]);
+    // A memory: soft, hazy and a little faded at the edges
+    rt.grade = { contrast: 0.04, saturation: 0.9, vignette: 0.5, tint: [1.06, 1.0, 1.06] };
+    rt.bloom = { strength: 0.25, threshold: 1.1 };
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(400, 200), new THREE.MeshStandardMaterial({ map: grassTexture(0x7aaa5a, 60), roughness: 1 }));
     lawn.rotation.x = -Math.PI / 2;
-    lawn.position.z = -2;
+    lawn.position.z = -60;
     lawn.receiveShadow = true;
     rt.add(lawn);
+    // Two cottages: Morvan's by his forge, Thistle's among her flowers
+    hut(rt, [-6.4, 0, -8.6], { w: 4.4, d: 3.2, wall: 0xd8d0c0, roof: 0x5a5a6a });
+    hut(rt, [6.4, 0, -8.6], { w: 4.4, d: 3.2, wall: 0xf0e0c8, roof: 0xb86a4a });
+    flowers(rt, [4.6, 0, -4.8], [4.4, 1.8], 70, [0xf08ac0, 0xffffff, 0xf0d040, 0xc06ad0], 21);
+    flowers(rt, [6.8, 0, -6.6], [3.6, 1.2], 40, [0xf05a5a, 0xffffff, 0xf0d040], 22);
+    fence(rt, [2.4, 0, -6.9], [9.8, 0, -6.9]);
+    fence(rt, [-9.8, 0, -6.9], [-2.4, 0, -6.9], 0x8a7a6a);
+    rt.particles([0, 0.5, -2], { count: 80, spread: [18, 4, 10], color: 0xfff0c8, size: 0.08, rise: 0.08, life: 9, additive: true });
 
     // The hedge between the two gardens
     const hedge = new THREE.Group();

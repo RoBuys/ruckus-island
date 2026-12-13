@@ -6,6 +6,7 @@ import { MORVAN, MORVAN_CHAR, SLEEPER_CHAR } from '../characters';
 const QUEUER = { id: 'queue', color: '#b8d8ff' };
 import { flyerHotspot, flyerPost } from '../lore';
 import { chinOption } from '../quests';
+import { deadTree, ghostLamp, gravestone } from '../dressing';
 import { boatHotspot, crumb, crumbSpot, DUSK, ghostify, island, ISLAND_CAMERA, ISLAND_WALK, pieceFound } from '../sets';
 
 const GHOST = 0xb0e0ff;
@@ -27,7 +28,16 @@ export const counter: Scene = {
     island(rt, { ...DUSK, sunColor: 0xd0a0ff, fog: 0x8a80a8, fogDensity: 0.006, hemiSky: 0x9a90d0, exposure: 0.6 }, {
       sand: 0x9a9088,
       rocks: [[-5, 0, -6], [7.5, 0, -6], [-2, 0, -8], [8.6, 0, 1.4]],
+      grass: 4,
+      grassColor: 0x6a6a58,
+      seed: 5,
     });
+    // A graveyard at the back, ghost lamps and a dead tree: a fitting place for a queue
+    for (const [x, z, r] of [[-6.6, -4.2, 0.3], [-5.4, -5.0, -0.2], [-7.6, -3.0, 0.5], [3.6, -5.6, 0.1], [5.0, -5.0, -0.4], [6.4, -4.4, 0.2]])
+      gravestone(rt, [x, 0, z], r, ((x * 7) % 3) * 0.05);
+    deadTree(rt, [-3.4, 0, -6.4], 1.1);
+    deadTree(rt, [9.4, 0, -2.6], 0.8);
+    for (const [x, z] of [[-3.0, -1.6], [4.0, -2.2], [-8.0, -0.8]]) ghostLamp(rt, [x, 0, z]);
 
     // The counter, of grey stone, with a window and a lamp
     const counterGroup = new THREE.Group();

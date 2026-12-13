@@ -16,6 +16,7 @@ import {
 } from '../characters';
 import { lampPost } from '../props';
 import { COMEBACKS, DISH_TOTAL, dishCount, FILLERS, NEW_ATTACKS } from '../quests';
+import { bunting, starsAndMoon, stringLights, torch } from '../dressing';
 import { animateCrab, CRUMB_TOTAL, makeCrab, NIGHT } from '../sets';
 import { placeBuilding } from './square';
 
@@ -34,7 +35,8 @@ export const ceremony: Scene = {
   ],
 
   build(rt) {
-    rt.outdoor({ ...NIGHT, shadowBox: [-16, 16, -10, 8] });
+    rt.outdoor({ ...NIGHT, hemiIntensity: 1.1, exposure: 1.05, shadowBox: [-16, 16, -10, 8] });
+    starsAndMoon(rt);
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(160, 90),
       new THREE.MeshStandardMaterial({ map: cobbleTexture([40, 22]), color: 0xb8b0c8, roughness: 0.9 }),
@@ -73,7 +75,14 @@ export const ceremony: Scene = {
     rt.onUpdate((_, t) => animateCrab(crab, t));
 
     for (const x of [-6, 6]) lampPost(rt, [x, 0, -0.2]);
-    rt.pointLight(0xffe0a0, 14, 12, [0, 4.5, 0], { shadow: true, glow: 0.4 });
+    rt.pointLight(0xffe0a0, 18, 14, [0, 4.5, 0], { shadow: true, glow: 0.4 });
+    // A party for the wrong reasons: string lights, bunting and torches round the stage
+    stringLights(rt, [-6, 3.2, -0.2], [0, 4.4, -3.4], { droop: 0.6, lights: 1, intensity: 4 });
+    stringLights(rt, [0, 4.4, -3.4], [6, 3.2, -0.2], { droop: 0.6, lights: 1, intensity: 4 });
+    stringLights(rt, [-10, 4.2, -3.4], [-6, 3.2, -0.2], { droop: 0.4 });
+    stringLights(rt, [6, 3.2, -0.2], [10, 4.2, -3.4], { droop: 0.4 });
+    bunting(rt, [-3.5, 0.6, -1.18], [3.5, 0.6, -1.18], [0xd4af37, 0xa83a2a, 0xfff4d8], 0.05);
+    for (const x of [-3.9, 3.9]) torch(rt, [x, 0, -1.4]);
   },
 
   update(g, rt) {

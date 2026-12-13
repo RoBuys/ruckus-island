@@ -8,11 +8,12 @@ import { chinOption } from '../quests';
 import { crumb, crumbSpot } from '../sets';
 import { crewCheck } from './quay';
 import { lantern, makeChair, makeTable } from '../props';
+import { painting, rug } from '../dressing';
 
 /** Floor, back wall and side walls of an interior, with ceiling beams. */
 export function room(
   rt: SceneRuntime,
-  opts: { width: number; depth: number; height: number; floor: THREE.Material; wall: THREE.Material; beams?: THREE.Material },
+  opts: { width: number; depth: number; height: number; floor: THREE.Material; wall: THREE.Material; beams?: THREE.Material; ceiling?: THREE.Material | null },
 ) {
   const { width: w, depth: d, height: h } = opts;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), opts.floor);
@@ -30,6 +31,13 @@ export function room(
     wall.rotation.y = -side * (Math.PI / 2);
     wall.receiveShadow = true;
     rt.add(wall);
+  }
+  // A ceiling, so the top of the picture isn't a black void
+  if (opts.ceiling !== null) {
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(w, d), opts.ceiling ?? opts.wall);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, h, 0.5);
+    rt.add(ceiling);
   }
   if (opts.beams) {
     for (let x = -w / 2 + 1; x < w / 2; x += 2.6) rt.box([0.3, 0.35, d], [x, h - 0.2, 0.5], opts.beams);
@@ -153,6 +161,9 @@ export const tavern: Scene = {
     });
 
     // Lanterns
+    rug(rt, [-0.4, 0, 2.4], [3.4, 2.0], { field: '#7a3a22', border: '#3a1a10', pattern: '#d8a850' });
+    painting(rt, [-6.96, 2.8, -0.4], [1.3, 0.9], { rotY: Math.PI / 2, kind: 'ship', seed: 8, frame: 0x5a3a1a });
+    painting(rt, [6.96, 2.8, 0.6], [1.0, 0.8], { rotY: -Math.PI / 2, kind: 'sea', seed: 9, frame: 0x5a3a1a });
     lantern(rt, [-2.2, 3.4, 0.2], 7, true);
     lantern(rt, [3.6, 3.4, -1.0], 6);
 

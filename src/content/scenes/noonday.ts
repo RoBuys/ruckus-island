@@ -5,6 +5,7 @@ import type { Scene } from '../../engine/types';
 import { ALDO, CREPE, CREPE_CHAR, VILLAGER, VILLAGER_CHAR } from '../characters';
 import { flyerHotspot, flyerPost, sundial } from '../lore';
 import { chinOption } from '../quests';
+import { bunting, flowers, pottedPlant } from '../dressing';
 import { boatHotspot, crumb, crumbSpot, hut, island, ISLAND_CAMERA, ISLAND_WALK, NOON, pieceFound } from '../sets';
 
 /** Noonday Isle: it is always noon and everyone is napping. The die of the Great Stamp is a crêpe griddle. */
@@ -15,7 +16,14 @@ export const noonday: Scene = {
   walkArea: ISLAND_WALK,
 
   build(rt) {
-    island(rt, NOON, { palms: [[8.2, 0, -4.5], [-3.6, 0, -7]], rocks: [[-6.5, 0, -5.5]] });
+    island(rt, NOON, { palms: [[8.2, 0, -4.5], [-3.6, 0, -7]], rocks: [[-6.5, 0, -5.5]], seed: 4, avoid: [[-4.2, -5.2, 2.6], [6.8, -6.4, 2.6], [1.8, -1.8, 1.6]] });
+    // Flower beds and plants by the houses, bunting from the clock tower
+    flowers(rt, [-4.2, 0, -3.1], [3.2, 0.5], 40, [0xf05a5a, 0xf0d040, 0xffffff, 0xf08ac0], 3);
+    flowers(rt, [6.6, 0, -4.4], [2.6, 0.5], 30, [0xf0d040, 0xff8a3a, 0xffffff], 4);
+    pottedPlant(rt, [-6.6, 0, -3.2], 1.1);
+    pottedPlant(rt, [4.6, 0, -4.6], 1.0, 0x3a6ac8);
+    bunting(rt, [1.8, 5.4, -1.8], [-4.2, 3.4, -3.6], undefined, 0.6);
+    bunting(rt, [1.8, 5.4, -1.8], [6.8, 3.4, -4.6], undefined, 0.6);
     hut(rt, [-4.2, 0, -5.2], { wall: 0xf0d8b0, roof: 0xc86a3a });
     hut(rt, [6.8, 0, -6.4], { wall: 0xe8e0c8, roof: 0x8a5a3a, rotY: -0.3 });
 

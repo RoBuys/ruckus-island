@@ -114,11 +114,28 @@ export function nightcap(color = 0x8090c0) {
   return g;
 }
 
+/** A monk's cowl: open at the front for the face, pointed at the back, falling onto the shoulders. */
 export function hood(color = 0xc07020) {
-  const h = mesh(new THREE.SphereGeometry(0.4, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), color, [0, -0.34, -0.05]);
-  h.scale.set(1, 1.05, 1.05);
-  (h.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-  return h;
+  const g = new THREE.Group();
+  const gap = 1.2;
+  const cowl = mesh(new THREE.SphereGeometry(0.4, 28, 16, Math.PI / 2 + gap / 2, Math.PI * 2 - gap, 0, Math.PI * 0.72), color, [0, -0.32, -0.06]);
+  cowl.scale.set(1, 1.08, 1.08);
+  // Seen from inside too: its own copy of the (shared) material, so other clothes stay single-sided
+  const cloth = (cowl.material as THREE.MeshStandardMaterial).clone();
+  cloth.side = THREE.DoubleSide;
+  cowl.material = cloth;
+  g.add(cowl);
+  // The rim round the face opening, slightly darker
+  const rim = mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 24), new THREE.Color(color).multiplyScalar(0.75).getHex(), [0, -0.33, 0.27]);
+  rim.scale.set(0.95, 1.15, 1);
+  g.add(rim);
+  const tip = mesh(new THREE.ConeGeometry(0.12, 0.3, 12), color, [0, 0.02, -0.32]);
+  tip.rotation.x = -1.9;
+  g.add(tip);
+  const collar = mesh(new THREE.CylinderGeometry(0.36, 0.5, 0.3, 24, 1, true), color, [0, -0.72, -0.04]);
+  collar.material = cloth;
+  g.add(collar);
+  return g;
 }
 
 export function headscarf(color = 0xc03030) {

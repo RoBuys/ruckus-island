@@ -4,13 +4,20 @@ import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { SceneRuntime } from './runtime';
 import type { CameraSpec } from './types';
 
-/** Soft vignette and a touch of warmth, applied after tone mapping. */
+/** Colour grade after tone mapping: a gentle S-curve, a little more colour, warmth and a soft vignette. */
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.32 } },
+  uniforms: {
+    tDiffuse: { value: null },
+    uVignette: { value: 0.32 },
+    uContrast: { value: 0.12 },
+    uSaturation: { value: 1.12 },
+    uTint: { value: new THREE.Vector3(1.04, 1.0, 0.95) },
+  },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
@@ -18,13 +25,21 @@ const GradeShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uVignette;
+    uniform float uContrast;
+    uniform float uSaturation;
+    uniform vec3 uTint;
     varying vec2 vUv;
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
+      // S-curve around mid-grey: deeper shadows, brighter highlights, nothing clipped
+      vec3 s = c.rgb * c.rgb * (3.0 - 2.0 * c.rgb);
+      c.rgb = mix(c.rgb, s, uContrast);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, uSaturation);
+      c.rgb = mix(c.rgb, c.rgb * uTint, 0.6);
       vec2 d = vUv - 0.5;
       float v = 1.0 - dot(d, d) * uVignette * 2.6;
       c.rgb *= clamp(v, 0.0, 1.0);
-      c.rgb = mix(c.rgb, c.rgb * vec3(1.04, 1.0, 0.95), 0.6);
       gl_FragColor = c;
     }
   `,
@@ -38,6 +53,7 @@ export class World {
   private renderPass: RenderPass;
   private outline: OutlinePass;
   private bloom: UnrealBloomPass;
+  private grade: ShaderPass;
   private spec: CameraSpec | null = null;
   private pan = 0;
 
@@ -64,7 +80,10 @@ export class World {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.6, 0.88);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    this.composer.addPass(new ShaderPass(GradeShader));
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(this.grade);
+    // Smooth edges once, at the end: much cheaper than multisampling every pass
+    this.composer.addPass(new SMAAPass());
 
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
@@ -77,6 +96,11 @@ export class World {
   setRuntime(rt: SceneRuntime) {
     this.renderPass.scene = rt.three;
     this.outline.renderScene = rt.three;
+    const g = this.grade.uniforms;
+    g.uContrast.value = rt.grade.contrast;
+    g.uSaturation.value = rt.grade.saturation;
+    g.uVignette.value = rt.grade.vignette;
+    g.uTint.value.set(...rt.grade.tint);
     this.outline.selectedObjects = [];
     this.renderer.toneMappingExposure = rt.exposure;
     this.bloom.strength = rt.bloom.strength;

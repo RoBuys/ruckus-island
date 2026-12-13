@@ -3,6 +3,7 @@ import type { Game } from '../../engine/game';
 import type { Scene } from '../../engine/types';
 import { MONK_CHAR, MONKS } from '../characters';
 import { ECHO_RULES, flyerHotspot, flyerPost, lectern } from '../lore';
+import { bunting, crag, pottedPlant } from '../dressing';
 import { boatHotspot, crumb, crumbSpot, DAY, island, ISLAND_CAMERA, ISLAND_WALK, pieceFound, recolor } from '../sets';
 
 const WORDS = ['jarOpen', 'jarDoor', 'jarNow'];
@@ -15,7 +16,13 @@ export const echo: Scene = {
   walkArea: ISLAND_WALK,
 
   build(rt) {
-    island(rt, { ...DAY, sunAzimuth: 100, hemiSky: 0xb0d8ff, fog: 0xc0e0e8 }, { sand: 0xe8d8b8, palms: [[-6, 0, -6.5]] });
+    island(rt, { ...DAY, sunAzimuth: 100, hemiSky: 0xb0d8ff, fog: 0xc0e0e8 }, { sand: 0xd0b888, palms: [[-6, 0, -6.5]], rocks: [[-8.6, 0, -3.4], [3.2, 0, -7.2]], seed: 7, avoid: [[6, 1, 3]] })
+    // The monks' prayer flags, strung from the cliff to a pole, and their lanterns
+    rt.cylinder(0.05, 0.06, 3.2, [-7.6, 1.6, -1.8], rt.mat(0x6a4426), { segments: 6 });
+    rt.cylinder(0.05, 0.06, 3.2, [-1.6, 1.6, -5.2], rt.mat(0x6a4426), { segments: 6 });
+    bunting(rt, [-7.6, 3.1, -1.8], [-1.6, 3.1, -5.2], [0x3a6ac8, 0xf4f0e0, 0xc83a3a, 0x3a9a5a, 0xf0c040], 0.5);
+    bunting(rt, [-1.6, 3.1, -5.2], [5.2, 3.6, -4.4], [0x3a6ac8, 0xf4f0e0, 0xc83a3a, 0x3a9a5a, 0xf0c040], 0.7);
+    pottedPlant(rt, [-2.6, 0, -4.4], 1.1, 0x6a6a72);
 
     // Temple with a great stone door
     const stone = rt.mat(0xb8a888, { roughness: 1 });
@@ -26,6 +33,14 @@ export const echo: Scene = {
     roof.scale.set(1, 1, 0.55);
     roof.position.y = 5.3;
     temple.add(roof);
+    // Columns either side of the door, and steps up to it
+    for (const x of [-1.7, 1.7]) {
+      rt.cylinder(0.28, 0.32, 3.6, [x, 1.8, 1.4], stone, { parent: temple, segments: 12 });
+      rt.box([0.8, 0.25, 0.8], [x, 3.7, 1.4], stone, { parent: temple });
+      rt.box([0.8, 0.2, 0.8], [x, 0.1, 1.4], stone, { parent: temple });
+    }
+    rt.box([5.2, 0.3, 0.4], [0, 3.95, 1.4], stone, { parent: temple });
+    for (let i = 0; i < 2; i++) rt.box([3.2 - i * 0.4, 0.14, 0.5], [0, 0.07 + i * 0.14, 1.45 - i * 0.2], rt.mat(0xa89878, { roughness: 1 }), { parent: temple });
     temple.position.set(0.6, 0, -6.2);
     rt.add(temple);
     const door = rt.box([1.8, 2.8, 0.2], [0.6, 1.4, -4.9], rt.mat(0x7a6a50, { roughness: 1 }));
@@ -39,12 +54,11 @@ export const echo: Scene = {
     rt.tag('inkpad', pad);
 
     // The echo cliff on the right
-    const cliff = new THREE.Mesh(new THREE.DodecahedronGeometry(3, 0), rt.mat(0x8a8078, { flatShading: true, roughness: 1 }));
-    cliff.scale.set(1, 1.5, 0.8);
-    cliff.position.set(7.6, 2.2, -4.6);
-    cliff.castShadow = true;
-    rt.add(cliff);
+    const cliff = crag(rt, [7.6, 0.4, -4.8], [3.0, 4.6, 2.4], [0x7a7068, 0xa8987e], 3, 3);
     rt.tag('cliff', cliff);
+    crag(rt, [5.0, 0.1, -3.2], [0.9, 0.7, 0.8], [0x8a8078, 0xa89a88], 5, 1);
+    crag(rt, [10.0, 0.1, -2.4], [1.2, 1.0, 1.0], [0x8a8078, 0xa89a88], 8, 1);
+    crag(rt, [9.0, 0.0, -1.6], [0.5, 0.4, 0.5], [0x8a8078, 0xa89a88], 11, 1);
 
     // The three monks, in a row, perfectly in step
     const monks = new THREE.Group();

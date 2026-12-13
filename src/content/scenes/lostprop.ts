@@ -3,6 +3,7 @@ import type { Scene } from '../../engine/types';
 import { LOSTCLERK, LOSTCLERK_CHAR } from '../characters';
 import type { Game } from '../../engine/game';
 import { flyerHotspot, flyerPost, lectern, LOST_REGISTER } from '../lore';
+import { bunting, suitcase, umbrella } from '../dressing';
 import { boatHotspot, crumb, crumbSpot, DAY, hut, island, ISLAND_CAMERA, ISLAND_WALK, pieceFound } from '../sets';
 
 /** Lost Property Atoll: everything anyone ever lost, including the oath of the Great Stamp (on an odd sock). */
@@ -13,7 +14,19 @@ export const lostprop: Scene = {
   walkArea: ISLAND_WALK,
 
   build(rt) {
-    island(rt, { ...DAY, sunAzimuth: 160 }, { palms: [[8, 0, -3.6], [-6.8, 0, -5]] });
+    island(rt, { ...DAY, sunAzimuth: 160 }, { palms: [[8, 0, -3.6], [-6.8, 0, -5]], seed: 9 })
+    // Lost things, everywhere
+    umbrella(rt, [-7.8, 0, -1.6], 0xc83a5a, true, 0.4);
+    umbrella(rt, [6.2, 0, -2.4], 0x3a5ac8, false, 1.1);
+    umbrella(rt, [-2.8, 0, 2.6], 0x2a2a2a, false, -0.6);
+    umbrella(rt, [9.0, 0, 0.8], 0xf0c040, true, -1.2);
+    suitcase(rt, [-4.8, 0, -4.4], 0x8a4a2a, 0.3);
+    suitcase(rt, [-4.6, 0.45, -4.3], 0x3a6a4a, 0.1, [0.55, 0.35, 0.22]);
+    suitcase(rt, [5.2, 0, -4.6], 0x6a3a6a, -0.5);
+    rt.cylinder(0.04, 0.05, 2.4, [-5.6, 1.2, -5.4], rt.mat(0x6a4426), { segments: 6 });
+    rt.cylinder(0.04, 0.05, 2.4, [-2.6, 1.2, -6.6], rt.mat(0x6a4426), { segments: 6 });
+    // A washing line of lost socks
+    bunting(rt, [-5.6, 2.2, -5.4], [-2.6, 2.2, -6.6], [0xe8e0d0, 0xc83a3a, 0x3a6ac8, 0x9a9a9a, 0x3a9a5a], 0.4);;
     hut(rt, [0.4, 0, -6.4], { w: 7, d: 3, h: 3.4, wall: 0xd8e0e8, roof: 0x4a6a8a });
     rt.sign(['LOST PROPERTY', 'Est. since things got lost'], 3.4, [0.4, 2.9, -4.85], { bg: '#2c4e70', fg: '#f4ecd8', border: '#d4af37' });
 

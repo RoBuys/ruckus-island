@@ -122,6 +122,8 @@ src/
     sets.ts        shared sets: sea and sky moods, islands, jetty, crabs, crumbs
     quests.ts      side quests and the insult duel's lines
     lore.ts        optional story on the islands: Smarm's flyers, things to read
+    dressing.ts    set dressing made in code: sand and surf, grass, flowers, bunting,
+                   string lights, rugs, paintings, plants, rocks, crates, stars
     sound.ts       music themes, character voices, each scene's sound
     props.ts       objects built from shapes (goat, parasol, chairs, lamps)
     scenes/        one file per scene: set, camera, hotspots, puzzles, dialogues
